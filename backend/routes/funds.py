@@ -94,9 +94,12 @@ def fetch_fund_quote_sync(ticker: str) -> Optional[dict]:
     """Fetch latest price + daily change for a single ticker"""
     try:
         hist = yf.Ticker(ticker).history(period="5d")
+        hist = hist.dropna(subset=["Close"])
         if hist.empty:
             return None
         current_price = float(hist["Close"].iloc[-1])
+        if current_price != current_price:  # NaN check — a NaN price isn't a usable quote
+            return None
         prev_price = float(hist["Close"].iloc[-2]) if len(hist) >= 2 else current_price
         change = current_price - prev_price
         change_percent = (change / prev_price * 100) if prev_price else 0.0
@@ -233,8 +236,17 @@ async def list_funds(
     cache = await db.fund_cache.find_one({"key": FUND_LIST_CACHE_KEY}, {"_id": 0})
     last_updated = cache["last_updated"] if cache else datetime.now(timezone.utc)
 
+    validated_funds = []
+    for f in funds:
+        try:
+            validated_funds.append(FundSummary(**f))
+        except Exception as e:
+            # One bad/stale entry (e.g. a transient bad value from yfinance that
+            # got cached) shouldn't take down the whole list — skip and log it.
+            print(f"Skipping malformed fund entry {f.get('ticker')}: {e}")
+
     return FundListResponse(
-        funds=[FundSummary(**f) for f in funds],
+        funds=validated_funds,
         last_updated=last_updated,
     )
 
