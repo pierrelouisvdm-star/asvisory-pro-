@@ -18,6 +18,24 @@
 // centralized in this file today, not new deduction types. See the PR that
 // introduced this comment for the follow-up to add those as real calculator
 // inputs rather than silently baking assumptions into the brackets.
+//
+// 2027 figures: IRS Rev. Proc. 2026-35 (irs.gov/newsroom/irs-releases-tax-
+// inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-
+// the-working-families-tax-cuts) for brackets, standard deduction, capital
+// gains breakpoints, AMT, and estate/gift exclusions; Notice 2026-66 for
+// 401(k)/IRA/SIMPLE contribution and phase-out limits; Rev. Proc. 2026-24 for
+// HSA/HDHP limits; and the SSA 2027 COLA fact sheet (ssa.gov/news/en/cola/
+// factsheets/2027.html, 3.6% COLA, $192,300 wage base) for Social Security.
+// Every bracket/standard-deduction/capital-gains/AMT/estate/retirement-limit
+// figure below was cross-checked against the primary IRS PDF text (Rev. Proc.
+// 2026-35 and Notice 2026-66, extracted with pdftotext) rather than taken on
+// a secondary source's word; the HSA and Social Security figures were
+// confirmed against Rev. Proc. 2026-24's own text and at least two
+// independent outlets reporting the SSA's own released numbers, since the
+// SSA's own fact-sheet page blocked automated fetching. CURRENT_US_TAX_YEAR
+// deliberately stays 2026 — that's the year whose return is actually being
+// filed right now — so 2027 is available as a forward-looking planning year
+// via getUSTaxYearConfig(2027), not a silent default switch.
 
 export const CURRENT_US_TAX_YEAR = 2026;
 
@@ -350,6 +368,182 @@ export const US_TAX_YEAR_DATA = {
     },
 
     // IRS Uniform Lifetime Table for RMDs — unchanged from 2025.
+    rmdUniformLifetimeTable: {
+      72: 27.4, 73: 26.5, 74: 25.5, 75: 24.6, 76: 23.7, 77: 22.9, 78: 22.0, 79: 21.1,
+      80: 20.2, 81: 19.4, 82: 18.5, 83: 17.7, 84: 16.8, 85: 16.0, 86: 15.2, 87: 14.4,
+      88: 13.7, 89: 12.9, 90: 12.2, 91: 11.5, 92: 10.8, 93: 10.1, 94: 9.5, 95: 8.9,
+      96: 8.4, 97: 7.8, 98: 7.3, 99: 6.8, 100: 6.4, 101: 6.0, 102: 5.6, 103: 5.2,
+      104: 4.9, 105: 4.6, 106: 4.3, 107: 4.1, 108: 3.9, 109: 3.7, 110: 3.5, 111: 3.4,
+      112: 3.3, 113: 3.1, 114: 2.9, 115: 2.8, 116: 2.7, 117: 2.5, 118: 2.3, 119: 2.0, 120: 2.0,
+    },
+    rmdStartAge: 73,
+  },
+
+  // 2027: Rev. Proc. 2026-35 (brackets/std. deduction/cap gains/AMT/estate),
+  // Notice 2026-66 (401k/IRA/SIMPLE limits), Rev. Proc. 2026-24 (HSA/HDHP),
+  // SSA 2027 COLA fact sheet (Social Security). See the file header comment
+  // for the full verification note. A forward-looking planning year — 2026
+  // stays CURRENT_US_TAX_YEAR for actual filing.
+  2027: {
+    federalBrackets: {
+      single: [
+        { min: 0, max: 12800, rate: 0.10 },
+        { min: 12800, max: 52025, rate: 0.12 },
+        { min: 52025, max: 109125, rate: 0.22 },
+        { min: 109125, max: 208325, rate: 0.24 },
+        { min: 208325, max: 264550, rate: 0.32 },
+        { min: 264550, max: 661375, rate: 0.35 },
+        { min: 661375, max: Infinity, rate: 0.37 },
+      ],
+      marriedJoint: [
+        { min: 0, max: 25600, rate: 0.10 },
+        { min: 25600, max: 104050, rate: 0.12 },
+        { min: 104050, max: 218250, rate: 0.22 },
+        { min: 218250, max: 416650, rate: 0.24 },
+        { min: 416650, max: 529100, rate: 0.32 },
+        { min: 529100, max: 793650, rate: 0.35 },
+        { min: 793650, max: Infinity, rate: 0.37 },
+      ],
+      marriedSeparate: [
+        { min: 0, max: 12800, rate: 0.10 },
+        { min: 12800, max: 52025, rate: 0.12 },
+        { min: 52025, max: 109125, rate: 0.22 },
+        { min: 109125, max: 208325, rate: 0.24 },
+        { min: 208325, max: 264550, rate: 0.32 },
+        { min: 264550, max: 396825, rate: 0.35 },
+        { min: 396825, max: Infinity, rate: 0.37 },
+      ],
+      headOfHousehold: [
+        { min: 0, max: 18250, rate: 0.10 },
+        { min: 18250, max: 69650, rate: 0.12 },
+        { min: 69650, max: 109100, rate: 0.22 },
+        { min: 109100, max: 208300, rate: 0.24 },
+        { min: 208300, max: 264550, rate: 0.32 },
+        { min: 264550, max: 661350, rate: 0.35 },
+        { min: 661350, max: Infinity, rate: 0.37 },
+      ],
+    },
+
+    standardDeductions: {
+      single: 16600,
+      marriedJoint: 33200,
+      marriedSeparate: 16600,
+      headOfHousehold: 24925,
+    },
+
+    // "Maximum Zero Rate Amount" / "Maximum 15% Rate Amount" from Rev. Proc.
+    // 2026-35 §3.03 — "All Other Individuals" maps to single here.
+    capitalGainsBrackets: {
+      single: [
+        { min: 0, max: 51050, rate: 0.00 },
+        { min: 51050, max: 563200, rate: 0.15 },
+        { min: 563200, max: Infinity, rate: 0.20 },
+      ],
+      marriedJoint: [
+        { min: 0, max: 102100, rate: 0.00 },
+        { min: 102100, max: 633600, rate: 0.15 },
+        { min: 633600, max: Infinity, rate: 0.20 },
+      ],
+      marriedSeparate: [
+        { min: 0, max: 51050, rate: 0.00 },
+        { min: 51050, max: 316800, rate: 0.15 },
+        { min: 316800, max: Infinity, rate: 0.20 },
+      ],
+      headOfHousehold: [
+        { min: 0, max: 68350, rate: 0.00 },
+        { min: 68350, max: 598400, rate: 0.15 },
+        { min: 598400, max: Infinity, rate: 0.20 },
+      ],
+    },
+
+    // NIIT thresholds are fixed by statute (not inflation-indexed) and are
+    // unchanged from 2026.
+    niitThresholds: {
+      single: 200000,
+      marriedJoint: 250000,
+      marriedSeparate: 125000,
+      headOfHousehold: 200000,
+      rate: 0.038,
+    },
+
+    retirementLimits: {
+      traditional401k: {
+        employeeLimit: 25500,
+        catchUp50Plus: 8500,
+        catchUp6063: 11750, // SECURE 2.0: special catch-up for ages 60-63
+        totalWithEmployer: 75000,
+      },
+      rothIRA: {
+        annualLimit: 7500, // unchanged from 2026
+        catchUp50Plus: 1100, // unchanged from 2026
+        incomePhaseOut: {
+          single: { start: 158000, end: 173000 },
+          marriedJoint: { start: 250000, end: 260000 },
+        },
+      },
+      traditionalIRA: {
+        annualLimit: 7500,
+        catchUp50Plus: 1100,
+        deductionPhaseOut: {
+          single: { start: 83000, end: 93000 },
+          marriedJointCoveredSpouse: { start: 133000, end: 153000 },
+          marriedJointNonCoveredSpouse: { start: 250000, end: 260000 },
+          marriedSeparate: { start: 0, end: 10000 },
+        },
+      },
+      sepIRA: {
+        maxContribution: 75000,
+        percentOfCompensation: 0.25,
+      },
+      hsa: {
+        individual: 4500,
+        family: 9000,
+        catchUp55Plus: 1000, // unchanged, fixed by statute
+      },
+      plan529: {
+        giftTaxExclusion: 20000,
+        fiveYearFrontLoad: 100000,
+      },
+    },
+
+    socialSecurity: {
+      maxTaxableEarnings: 192300,
+      taxRate: 0.062,
+      cola: 0.036, // 3.6% cost of living adjustment for 2027
+      maxBenefitAtFRA: 4188, // per month, for someone reaching FRA in 2027
+      fullRetirementAge: {
+        1943: { years: 66, months: 0 },
+        1954: { years: 66, months: 0 },
+        1955: { years: 66, months: 2 },
+        1956: { years: 66, months: 4 },
+        1957: { years: 66, months: 6 },
+        1958: { years: 66, months: 8 },
+        1959: { years: 66, months: 10 },
+        1960: { years: 67, months: 0 },
+      },
+      earlyReductionPerYear: 0.0667,
+      delayedCreditPerYear: 0.08,
+    },
+
+    // Basic exclusion amount for decedents dying in 2027, Rev. Proc. 2026-35
+    // §3.44. marriedSeparate exemption/phase-out below are derived (half of
+    // marriedJoint, same as single, respectively), matching the historical
+    // pattern — not individually itemized by the revenue procedure.
+    estateTax: {
+      exemptionIndividual: 15480000,
+      exemptionMarried: 30960000,
+      topRate: 0.40,
+      giftAnnualExclusion: 20000,
+    },
+    amt: {
+      exemption: { single: 93000, marriedJoint: 144700, marriedSeparate: 72350 },
+      phaseOutStart: { single: 515950, marriedJoint: 1031900, marriedSeparate: 515950 },
+      rateLow: 0.26,
+      rateHigh: 0.28,
+      rateBreakpoint: 252500, // 26% up to here, 28% above ($126,250 for MFS)
+    },
+
+    // IRS Uniform Lifetime Table for RMDs — unchanged from 2026.
     rmdUniformLifetimeTable: {
       72: 27.4, 73: 26.5, 74: 25.5, 75: 24.6, 76: 23.7, 77: 22.9, 78: 22.0, 79: 21.1,
       80: 20.2, 81: 19.4, 82: 18.5, 83: 17.7, 84: 16.8, 85: 16.0, 86: 15.2, 87: 14.4,

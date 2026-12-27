@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { couponApi, subscriptionApi } from '@/services/api';
+import { trackSignUp } from '@/services/analytics';
 import { AdvisoryProLogo } from '@/components/AdvisoryProLogo';
 
 const SA_TIERS = [
@@ -68,11 +69,11 @@ const US_TIERS = [
   },
   {
     name: 'Premium',
-    price: '$22',
-    annualPrice: '$249',
+    price: '$19.99',
+    annualPrice: '$199.99',
     period: '/month',
     annualPeriod: '/year',
-    annualSavings: 'Save $15',
+    annualSavings: 'Save $40',
     description: 'Advisor-level tools, without the advisor',
     features: [
       'All 30+ US Financial Calculators',
@@ -154,6 +155,7 @@ export const AuthPage = () => {
     try {
       const registerData = await register(registerEmail, registerPassword, registerName, registerCompany);
       toast.success('Account created! Welcome to Financial Advisory Pro.');
+      trackSignUp('email');
       
       // If coupon was validated, try to redeem it after registration
       if (couponResult?.valid && couponCode) {
@@ -501,13 +503,13 @@ export const AuthPage = () => {
               <p className="text-muted-foreground text-sm">
                 {isFoundingActive ? (
                   isUS ? (
-                    <>$22/month, or <span className="line-through">$249</span> <span className="text-amber-500 font-medium">${founding.price}/year</span> as a founding member</>
+                    <>$19.99/month, or <span className="line-through">$199.99</span> <span className="text-amber-500 font-medium">${founding.price}/year</span> as a founding member</>
                   ) : (
                     <>R299/month, or <span className="line-through">R2,499</span> <span className="text-amber-500 font-medium">R{founding.price}/year</span> as a founding member</>
                   )
                 ) : isUS ? (
                   <>
-                    $22/month or <span className="text-emerald-500 font-medium">$249/year</span> (Save $15!)
+                    $19.99/month or <span className="text-emerald-500 font-medium">$199.99/year</span> (Save $40!)
                   </>
                 ) : (
                   <>R299/month or <span className="text-emerald-500 font-medium">R2,499/year</span> (Save R1,089!)</>

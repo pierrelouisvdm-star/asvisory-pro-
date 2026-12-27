@@ -328,7 +328,14 @@ async def get_paystack_status(reference: str, current_user: dict = Depends(get_c
     )
 
     if transaction and transaction.get("processed"):
-        return {"reference": reference, "status": "success", "processed": True}
+        return {
+            "reference": reference,
+            "status": "success",
+            "processed": True,
+            "billing_cycle": transaction.get("billing_cycle"),
+            "amount": transaction.get("amount"),
+            "currency": transaction.get("currency"),
+        }
 
     if PAYSTACK_SECRET_KEY:
         async with httpx.AsyncClient() as client:
@@ -345,7 +352,15 @@ async def get_paystack_status(reference: str, current_user: dict = Depends(get_c
 
         if data.get("status") and data.get("data", {}).get("status") == "success":
             await process_paystack_charge(data["data"])
-            return {"reference": reference, "status": "success", "processed": True}
+            refreshed = await db.paystack_transactions.find_one({"reference": reference}, {"_id": 0, "raw_payload": 0})
+            return {
+                "reference": reference,
+                "status": "success",
+                "processed": True,
+                "billing_cycle": (refreshed or {}).get("billing_cycle"),
+                "amount": (refreshed or {}).get("amount"),
+                "currency": (refreshed or {}).get("currency"),
+            }
 
     return {
         "reference": reference,

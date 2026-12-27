@@ -1,28 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useJurisdiction } from '@/context/JurisdictionContext';
 
-const GATE_STORAGE_KEY = 'advisorypro_jurisdiction_chosen';
-
 export const JurisdictionGate = () => {
-  const { switchJurisdiction } = useJurisdiction();
-  const [chosen, setChosen] = useState(() => {
-    try {
-      return localStorage.getItem(GATE_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const { switchJurisdiction, jurisdictionChosen, markJurisdictionChosen } = useJurisdiction();
 
-  if (chosen) return null;
+  if (jurisdictionChosen) return null;
 
   const choose = (code) => {
     switchJurisdiction(code);
-    try {
-      localStorage.setItem(GATE_STORAGE_KEY, 'true');
-    } catch {
-      // localStorage unavailable; gate will just re-show next visit
-    }
-    setChosen(true);
+    markJurisdictionChosen();
   };
 
   return (

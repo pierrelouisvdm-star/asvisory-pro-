@@ -506,9 +506,9 @@ export const LandingPage = () => {
       { value: 'FIRE', label: 'Retirement Planning' },
       { value: 'PDF', label: 'Instant Reports' },
     ],
-    price: '$22/month',
-    priceAnnual: '$249/year',
-    priceNote: 'or $249/year (save $15)',
+    price: '$19.99/month',
+    priceAnnual: '$199.99/year',
+    priceNote: 'or $199.99/year (save $40)',
   } : {
     tagline: 'Built for South African Financial Advisers',
     badge: '2026/2027 Tax Year Ready',
@@ -544,6 +544,9 @@ export const LandingPage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <AdvisoryProLogo size="small" className="text-white" />
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+            {isUS && (
+              <Link to="/tools" className="hover:text-white transition-colors">Free Tools</Link>
+            )}
             <a href="#features" className="hover:text-white transition-colors">Features</a>
             <a href="#pricing" className="hover:text-white transition-colors">Pricing</a>
             {isFoundingActive && (
@@ -605,6 +608,16 @@ export const LandingPage = () => {
                 )}
               </p>
 
+              <div className="flex flex-wrap items-center gap-3 mb-5">
+                <span className="inline-flex items-baseline gap-1.5 px-4 py-2 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
+                  <span className="text-xl font-extrabold text-white">{isUS ? '$19.99' : 'R299'}</span>
+                  <span className="text-sm font-medium">/month</span>
+                </span>
+                <span className="text-slate-400 text-sm">
+                  {isUS ? 'or $199.99/year — save $40' : 'or R2,499/year'}
+                </span>
+              </div>
+
               <div className="flex flex-wrap gap-4 mb-6">
                 <Link to="/auth">
                   <Button size="lg" className="rounded-full bg-emerald-500 hover:bg-emerald-600 text-[#06120a] font-semibold text-base px-8 h-14 shadow-lg shadow-emerald-500/20 group">
@@ -612,10 +625,10 @@ export const LandingPage = () => {
                     <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
                   </Button>
                 </Link>
-                <Link to="/dashboard">
+                <Link to={isUS ? '/tools' : '/pricing'}>
                   <Button size="lg" variant="outline-gold" className="rounded-full text-base px-8 h-14 border-gold/40 group">
                     <Play className="mr-2 h-5 w-5" />
-                    Explore the Platform
+                    {isUS ? 'Try Free Tools' : 'Explore the Platform'}
                   </Button>
                 </Link>
               </div>
@@ -623,11 +636,20 @@ export const LandingPage = () => {
               <p className="text-sm text-slate-500">
                 {isFoundingActive
                   ? (isUS
-                      ? `$22/month, or $${founding.price}/year as a founding member (reverts to $249/year once the first 200 spots fill) • Have a coupon? Apply at signup`
+                      ? `$19.99/month, or $${founding.price}/year as a founding member (reverts to $199.99/year once the first 200 spots fill) • Have a coupon? Apply at signup`
                       : `R299/month, or R${founding.price}/year as a founding member (reverts to R2,499/year once the first 200 spots fill) • Have a coupon? Apply at signup`)
-                  : (isUS ? '$22/month or $249/year (Save $15!) • Have a coupon? Apply at signup' : 'R299/month or R2,499/year (Save R1,089!) • Have a coupon? Apply at signup')
+                  : (isUS ? '$19.99/month or $199.99/year (Save $40!) • Have a coupon? Apply at signup' : 'R299/month or R2,499/year (Save R1,089!) • Have a coupon? Apply at signup')
                 }
               </p>
+              {isUS && (
+                <p className="text-sm text-slate-500 mt-2">
+                  Not ready to commit?{' '}
+                  <Link to="/us/fi-score" className="text-emerald-400 hover:text-emerald-300 underline">
+                    Take the free 2-minute Financial Independence quiz
+                  </Link>{' '}
+                  first.
+                </p>
+              )}
             </div>
 
             {/* Live readout panel */}
@@ -695,7 +717,7 @@ export const LandingPage = () => {
                       'Price locked in forever, every renewal',
                       'Priority support from the founder & team',
                       'Private seat in the Founding Advisor Network',
-                      `First 200 members only, then ${isUS ? '$249' : 'R2,499'}/year`,
+                      `First 200 members only, then ${isUS ? '$199.99' : 'R2,499'}/year`,
                     ].map((item) => (
                       <li key={item} className="flex items-center gap-3 text-slate-200">
                         <CheckCircle2 className="h-5 w-5 text-amber-400 flex-shrink-0" />
@@ -719,13 +741,13 @@ export const LandingPage = () => {
                 </div>
                 <div className="text-center lg:border-l lg:border-amber-500/20 lg:pl-10">
                   <p className="text-slate-400 text-sm uppercase tracking-wide mb-2">Founding Price</p>
-                  <span className="text-2xl text-slate-500 line-through">{isUS ? '$249' : 'R2,499'}</span>
+                  <span className="text-2xl text-slate-500 line-through">{isUS ? '$199.99' : 'R2,499'}</span>
                   <div className="text-6xl font-extrabold text-amber-400 mb-1 mt-1">
                     {isUS ? `$${founding.price}` : `R${founding.price}`}
                   </div>
                   <p className="text-slate-400 text-sm mb-4">/year, locked in forever</p>
                   <div className="inline-block px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-                    Reverts to {isUS ? '$249' : 'R2,499'}/year once the first 200 spots fill
+                    Reverts to {isUS ? '$199.99' : 'R2,499'}/year once the first 200 spots fill
                   </div>
                 </div>
               </div>
@@ -977,22 +999,22 @@ export const LandingPage = () => {
                     🔥 Founding Member Pricing • Locked in forever + priority support
                   </div>
                   <p className="text-xs text-muted-foreground mb-3">
-                    Limited to the first 200 members. Price reverts to {isUS ? '$249/year' : 'R2,499/year'} once filled.
+                    Limited to the first 200 members. Price reverts to {isUS ? '$199.99/year' : 'R2,499/year'} once filled.
                   </p>
                 </>
               )}
               {isUS ? (
                 <div className="mb-6">
                   <div className="flex items-baseline justify-center gap-2">
-                    <span className="text-5xl font-bold text-foreground">$22</span>
+                    <span className="text-5xl font-bold text-foreground">$19.99</span>
                     <span className="text-muted-foreground">/month</span>
                   </div>
                   {isFoundingActive ? (
                     <p className="text-emerald-500 text-sm mt-1">
-                      or <span className="line-through text-muted-foreground">$249</span> <span className="font-semibold">${founding.price}/year</span>
+                      or <span className="line-through text-muted-foreground">$199.99</span> <span className="font-semibold">${founding.price}/year</span>
                     </p>
                   ) : (
-                    <p className="text-emerald-500 text-sm mt-1">or $249/year, save $15</p>
+                    <p className="text-emerald-500 text-sm mt-1">or $199.99/year, save $40</p>
                   )}
                   <p className="text-muted-foreground text-xs mt-1">7-day money-back guarantee on annual plans</p>
                 </div>
@@ -1048,7 +1070,7 @@ export const LandingPage = () => {
               </Link>
 
               <p className="mt-4 text-sm text-center text-muted-foreground">
-                {isUS ? '$22/month or $249/year. Cancel anytime • Have a coupon code? Enter it at signup' : 'R299/month. Cancel anytime • Have a coupon code? Enter it at signup'}
+                {isUS ? '$19.99/month or $199.99/year. Cancel anytime • Have a coupon code? Enter it at signup' : 'R299/month. Cancel anytime • Have a coupon code? Enter it at signup'}
               </p>
             </CardContent>
           </Card>
@@ -1273,7 +1295,7 @@ export const LandingPage = () => {
             </Button>
           </Link>
           <p className="mt-4 text-muted-foreground">
-            {isUS ? '$22/month or $249/year • Cancel anytime' : 'R299/month or R2,499/year • Cancel anytime'}
+            {isUS ? '$19.99/month or $199.99/year • Cancel anytime' : 'R299/month or R2,499/year • Cancel anytime'}
           </p>
         </div>
       </section>
@@ -1316,9 +1338,12 @@ export const LandingPage = () => {
                 <li>
                   <Link to="/pricing" className="hover:text-primary transition-colors">Pricing</Link>
                 </li>
+                <li>
+                  <Link to="/methodology" className="hover:text-primary transition-colors">Data Sources &amp; Methodology</Link>
+                </li>
               </ul>
             </div>
-            
+
             <div>
               <h4 className="font-semibold text-foreground mb-4">Contact</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
@@ -1350,10 +1375,17 @@ export const LandingPage = () => {
                     Financial Advisory Pro is <strong className="text-slate-300">financial software</strong> designed for informational and educational purposes only. 
                     The calculators, tools, and content provided do not constitute financial, investment, tax, or legal advice.
                   </p>
-                  <p>
+                  <p className="mb-2">
                     We strongly recommend that you consult with a <strong className="text-slate-300">qualified professional financial advisor</strong>, 
                     tax consultant, or other appropriate professional before making any financial decisions based on 
                     information obtained from this software.
+                  </p>
+                  <p>
+                    Every tax bracket, deduction and contribution limit we use is sourced from a
+                    specific {isUS ? 'IRS or SSA' : 'SARS'} publication for the relevant tax year, not an internal
+                    estimate — see our{' '}
+                    <Link to="/methodology" className="text-emerald-500 hover:text-emerald-400 underline">data sources &amp; methodology</Link>{' '}
+                    for the full citation list.
                   </p>
                 </div>
               </div>
@@ -1362,7 +1394,7 @@ export const LandingPage = () => {
           
           <div className="pt-8 border-t border-border flex flex-col sm:flex-row justify-between items-center gap-4 mt-8">
             <p className="text-sm text-muted-foreground">
-              © 2026 Financial Advisory Pro. All rights reserved.
+              © {new Date().getFullYear()} Financial Advisory Pro. All rights reserved.
             </p>
             <div className="flex gap-4">
               <a 

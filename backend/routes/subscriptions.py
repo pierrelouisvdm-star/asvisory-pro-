@@ -30,13 +30,36 @@ router = APIRouter(prefix="/subscriptions", tags=["Subscriptions"])
 TRIAL_DAYS = 7
 
 async def get_user_subscription(user_id: str) -> dict:
-    """Get user's current subscription or return free tier"""
+    """
+    Get user's current subscription or return free tier.
+
+    A row with status "active"/"trialing" is only actually entitled while
+    its period hasn't lapsed — a Stripe subscription whose renewal charge
+    never arrives (webhook delivery failure, or simply no recurring billing
+    at all, which was the case before this app had real Stripe
+    Subscriptions) must not grant Premium forever just because nothing ever
+    flipped its status. This check is the one thing that makes
+    current_period_end / trial_ends_at mean anything.
+    """
     subscription = await db.subscriptions.find_one(
         {"user_id": user_id, "status": {"$in": ["active", "trialing"]}},
         {"_id": 0}
     )
     if subscription:
-        return subscription
+        now = datetime.now(timezone.utc)
+        deadline = subscription.get("trial_ends_at") if subscription.get("status") == "trialing" else subscription.get("current_period_end")
+        if isinstance(deadline, datetime):
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=timezone.utc)
+            if deadline < now:
+                expired_status = "trial_expired" if subscription.get("status") == "trialing" else "expired"
+                await db.subscriptions.update_one(
+                    {"user_id": user_id},
+                    {"$set": {"status": expired_status, "updated_at": now}}
+                )
+                subscription = None
+        if subscription:
+            return subscription
     return {
         "user_id": user_id,
         "tier": SubscriptionTier.FREE,
@@ -122,12 +145,19 @@ async def create_checkout_session(
     success_url = f"{origin}/subscription/success?session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{origin}/pricing"
     
+    # Real recurring billing: monthly/annual become a Stripe subscription
+    # (interval "month"/"year") so the customer is actually re-charged on
+    # schedule instead of a one-time payment pretending to renew.
+    recurring_interval = "month" if billing_cycle == BillingCycle.MONTHLY else "year"
+
     # Create checkout session
     checkout_request = CheckoutSessionRequest(
         amount=float(amount),
         currency=currency,
         success_url=success_url,
         cancel_url=cancel_url,
+        mode="subscription",
+        recurring_interval=recurring_interval,
         metadata={
             "user_id": user_id,
             "user_email": user_email,
@@ -209,7 +239,11 @@ async def get_checkout_status(
         else:
             period_end = datetime.now(timezone.utc) + timedelta(days=365)
         
-        # Upsert subscription
+        # Upsert subscription. current_period_end here is just the initial
+        # estimate from the moment of checkout — once the subscription is
+        # live, the invoice.payment_succeeded webhook (server.py) is the
+        # real authority and corrects it to Stripe's own billing-period
+        # boundary on every renewal.
         update_fields = {
             "user_id": transaction["user_id"],
             "tier": tier.value,
@@ -219,6 +253,8 @@ async def get_checkout_status(
             "currency": transaction.get("currency"),
             "current_period_start": datetime.now(timezone.utc),
             "current_period_end": period_end,
+            "stripe_subscription_id": status.subscription_id,
+            "stripe_customer_id": status.customer_id,
             "updated_at": datetime.now(timezone.utc)
         }
         existing_sub = await db.subscriptions.find_one({"user_id": transaction["user_id"]})
@@ -247,6 +283,9 @@ async def get_checkout_status(
             "status": "complete",
             "payment_status": "paid",
             "tier": tier.value,
+            "billing_cycle": billing_cycle.value,
+            "amount": transaction["amount"],
+            "currency": transaction.get("currency"),
             "message": "Subscription activated successfully"
         }
     

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { subscriptionApi } from '@/services/api';
+import { trackPurchase } from '@/services/analytics';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2, Loader2, XCircle, ArrowRight } from 'lucide-react';
@@ -41,6 +42,20 @@ export const SubscriptionSuccessPage = () => {
         setStatus('success');
         setMessage('Payment successful! Your subscription is now active.');
         setTier(result.tier);
+        // Guard against double-counting in GA4 if this page is reloaded —
+        // the backend may legitimately return the same "paid" result again
+        // on a repeat visit (e.g. the user hits back/refresh).
+        const trackedKey = `ga_tracked_purchase_${sessionId}`;
+        if (result.amount != null && !sessionStorage.getItem(trackedKey)) {
+          trackPurchase({
+            transactionId: sessionId,
+            value: result.amount,
+            currency: result.currency,
+            billingCycle: result.billing_cycle,
+            paymentMethod: 'stripe',
+          });
+          sessionStorage.setItem(trackedKey, 'true');
+        }
         return;
       }
 

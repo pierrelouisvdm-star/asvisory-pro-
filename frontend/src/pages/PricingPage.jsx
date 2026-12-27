@@ -4,6 +4,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useJurisdiction } from '@/context/JurisdictionContext';
 import { couponApi, paymentsApi, subscriptionApi } from '@/services/api';
+import { openPaddleCheckout, onPaddleEvent } from '@/services/paddle';
+import { trackPurchase } from '@/services/analytics';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,9 +40,9 @@ const PREMIUM_PRICE = 299;
 const ANNUAL_PRICE = 2499;
 const ANNUAL_SAVINGS = (PREMIUM_PRICE * 12) - ANNUAL_PRICE; // R2499 vs R3588 = R1089 savings
 
-const PREMIUM_PRICE_USD = 22;
-const ANNUAL_PRICE_USD = 249;
-const ANNUAL_SAVINGS_USD = (PREMIUM_PRICE_USD * 12) - ANNUAL_PRICE_USD; // $249 vs $264 = $15 savings
+const PREMIUM_PRICE_USD = 19.99;
+const ANNUAL_PRICE_USD = 199.99;
+const ANNUAL_SAVINGS_USD = Math.round((PREMIUM_PRICE_USD * 12) - ANNUAL_PRICE_USD); // $199.99 vs $239.88 = ~$40 savings
 
 export const PricingPage = () => {
   const navigate = useNavigate();
@@ -91,7 +93,12 @@ export const PricingPage = () => {
     }
   };
 
-  const handlePaystackPayment = async () => {
+  // US customers pay via Stripe (a real recurring subscription); SA
+  // customers pay via Paystack. These used to both funnel through Paystack
+  // regardless of jurisdiction, including sending it a USD amount it isn't
+  // set up to actually process for this account — fixed so each jurisdiction
+  // reaches the processor that's actually configured and tested for it.
+  const handlePayment = async () => {
     if (!isAuthenticated) {
       toast.error('Please sign in to make a payment');
       navigate('/auth?redirect=/pricing');
@@ -101,20 +108,85 @@ export const PricingPage = () => {
     setPaymentLoading(true);
 
     try {
-      const result = await paymentsApi.initializePaystack(billingPeriod, isUS ? 'US' : 'ZA');
-      window.location.href = result.authorization_url;
+      if (isUS) {
+        const result = await subscriptionApi.createCheckout('premium', billingPeriod, 'US');
+        window.location.href = result.checkout_url;
+      } else {
+        const result = await paymentsApi.initializePaystack(billingPeriod, 'ZA');
+        window.location.href = result.authorization_url;
+      }
     } catch (error) {
       toast.error(error.message || 'Failed to start payment');
       setPaymentLoading(false);
     }
   };
 
+  // Paddle: a manually-built alternative to Stripe for US checkout (not the
+  // default — offered as a secondary option). Unlike Stripe/Paystack's
+  // redirect flow, Paddle's overlay checkout opens in a modal and reports
+  // completion via a client-side event, so there's no success-page redirect
+  // to land on; activation itself happens server-side via Paddle's webhook
+  // once the payment actually clears, same as the other two processors.
+  const [paddleLoading, setPaddleLoading] = useState(false);
+  // The event listener below is registered once (mount-only effect) but
+  // needs the CURRENT billingPeriod at checkout-completion time, not
+  // whatever it was on mount — kept fresh via a ref instead of a stale
+  // closure, same fix as the analogous Paddle.js listener bug elsewhere.
+  const billingPeriodRef = React.useRef(billingPeriod);
+  billingPeriodRef.current = billingPeriod;
+
+  useEffect(() => {
+    const unsubscribe = onPaddleEvent((event) => {
+      if (event?.name === 'checkout.completed') {
+        toast.success("Payment received! Activating your subscription...");
+        setPaddleLoading(false);
+        const txnId = event?.data?.transaction_id;
+        const total = event?.data?.totals?.total;
+        const trackedKey = `ga_tracked_purchase_${txnId}`;
+        if (txnId && total != null && !sessionStorage.getItem(trackedKey)) {
+          trackPurchase({
+            transactionId: txnId,
+            value: parseFloat(total),
+            currency: event?.data?.currency_code,
+            billingCycle: billingPeriodRef.current,
+            paymentMethod: 'paddle',
+          });
+          sessionStorage.setItem(trackedKey, 'true');
+        }
+        setTimeout(() => {
+          refreshSubscription();
+        }, 2000);
+      } else if (event?.name === 'checkout.closed' || event?.name === 'checkout.error') {
+        setPaddleLoading(false);
+      }
+    });
+    return unsubscribe;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handlePaddlePayment = async () => {
+    if (!isAuthenticated) {
+      toast.error('Please sign in to make a payment');
+      navigate('/auth?redirect=/pricing');
+      return;
+    }
+
+    setPaddleLoading(true);
+    try {
+      const result = await paymentsApi.createPaddleCheckout(billingPeriod);
+      await openPaddleCheckout(result.transaction_id);
+    } catch (error) {
+      toast.error(error.message || 'Failed to start Paddle checkout');
+      setPaddleLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-navy-950" data-testid="pricing-page">
       <SEOHead
-        title={isUS ? "AdvisoryPro Pricing, $22/month or $249/year" : "AdvisoryPro Pricing"}
+        title={isUS ? "AdvisoryPro Pricing, $19.99/month or $199.99/year" : "AdvisoryPro Pricing"}
         description={isUS
-          ? "Professional financial planning tools. $22/month or $249/year. All 30+ US calculators. Advisor-level tools, without the advisor."
+          ? "Professional financial planning tools. $19.99/month or $199.99/year. All 30+ US calculators. Advisor-level tools, without the advisor."
           : "Professional financial planning tools. R299/month or R2499/year. 20+ South African calculators. Advisor-level tools, without the advisor."}
         path="/pricing"
         keywords="financial calculator pricing, AdvisoryPro pricing, financial tools subscription, tax calculator subscription"
@@ -342,9 +414,9 @@ export const PricingPage = () => {
                 <>
                   <Button
                     className="w-full h-12 text-lg btn-premium"
-                    onClick={handlePaystackPayment}
+                    onClick={handlePayment}
                     disabled={paymentLoading}
-                    data-testid="paystack-payment-btn"
+                    data-testid={isUS ? 'stripe-payment-btn' : 'paystack-payment-btn'}
                   >
                     {paymentLoading ? (
                       <Loader2 className="h-5 w-5 animate-spin mr-2" />
@@ -356,8 +428,19 @@ export const PricingPage = () => {
                       : 'Subscribe with Paystack'}
                   </Button>
                   <p className="text-center text-xs text-slate-500 mt-3">
-                    Secure payment via Paystack • Cards{!isUS && ', EFT'} & more
+                    {isUS ? 'Secure payment via Stripe • Cards & more' : 'Secure payment via Paystack • Cards, EFT & more'}
                   </p>
+                  {isUS && (
+                    <button
+                      type="button"
+                      onClick={handlePaddlePayment}
+                      disabled={paddleLoading}
+                      data-testid="paddle-payment-btn"
+                      className="w-full text-center text-xs text-slate-500 hover:text-slate-300 underline mt-2 disabled:opacity-50"
+                    >
+                      {paddleLoading ? 'Opening Paddle checkout...' : 'Or pay with Paddle instead'}
+                    </button>
+                  )}
                 </>
               )}
             </CardContent>

@@ -164,6 +164,10 @@ class CheckoutSessionRequest:
     success_url: str = ""
     cancel_url: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
+    # "payment" (one-time charge) or "subscription" (real recurring billing).
+    # recurring_interval ("month"/"year") is required when mode="subscription".
+    mode: str = "payment"
+    recurring_interval: Optional[str] = None
 
 
 @dataclass
@@ -178,6 +182,10 @@ class CheckoutStatusResponse:
     payment_status: str
     session_id: Optional[str] = None
     event_type: Optional[str] = None
+    # Populated for mode="subscription" sessions, once Stripe has attached a
+    # real Subscription/Customer to the Checkout Session.
+    subscription_id: Optional[str] = None
+    customer_id: Optional[str] = None
 
 
 class StripeCheckout:
@@ -194,42 +202,58 @@ class StripeCheckout:
         stripe_sdk.api_key = api_key
 
     async def create_checkout_session(self, request: CheckoutSessionRequest) -> CheckoutSessionResponse:
-        session = stripe_sdk.checkout.Session.create(
-            mode="payment",
+        price_data = {
+            "currency": request.currency,
+            "unit_amount": int(round(request.amount * 100)),
+            "product_data": {"name": "AdvisoryPro Subscription"},
+        }
+        session_kwargs: Dict[str, Any] = dict(
             payment_method_types=["card"],
-            line_items=[{
-                "price_data": {
-                    "currency": request.currency,
-                    "unit_amount": int(round(request.amount * 100)),
-                    "product_data": {"name": "AdvisoryPro Subscription"},
-                },
-                "quantity": 1,
-            }],
             success_url=request.success_url,
             cancel_url=request.cancel_url,
             metadata=request.metadata,
         )
+
+        if request.mode == "subscription":
+            if not request.recurring_interval:
+                raise ValueError("recurring_interval is required when mode='subscription'")
+            price_data["recurring"] = {"interval": request.recurring_interval}
+            session_kwargs["mode"] = "subscription"
+            session_kwargs["line_items"] = [{"price_data": price_data, "quantity": 1}]
+            # Subscription-mode metadata lives on the Subscription object too
+            # (not just the Checkout Session), since that's what renewal
+            # webhooks (invoice.payment_succeeded etc.) actually carry.
+            session_kwargs["subscription_data"] = {"metadata": request.metadata}
+        else:
+            session_kwargs["mode"] = "payment"
+            session_kwargs["line_items"] = [{"price_data": price_data, "quantity": 1}]
+
+        session = stripe_sdk.checkout.Session.create(**session_kwargs)
         return CheckoutSessionResponse(session_id=session.id, url=session.url)
 
     async def get_checkout_status(self, session_id: str) -> CheckoutStatusResponse:
         session = stripe_sdk.checkout.Session.retrieve(session_id)
+        subscription_id = session.subscription if isinstance(session.subscription, str) else getattr(session.subscription, "id", None)
+        customer_id = session.customer if isinstance(session.customer, str) else getattr(session.customer, "id", None)
         return CheckoutStatusResponse(
             status=session.status,
             payment_status=session.payment_status,
             session_id=session.id,
+            subscription_id=subscription_id,
+            customer_id=customer_id,
         )
 
     async def handle_webhook(self, payload: bytes, signature: str) -> CheckoutStatusResponse:
-        webhook_secret = os.environ.get("STRIPE_WEBHOOK_SECRET")
-        if webhook_secret:
-            event = stripe_sdk.Webhook.construct_event(payload, signature, webhook_secret)
-        else:
-            # No webhook secret configured — fall back to parsing the event
-            # body directly. Set STRIPE_WEBHOOK_SECRET for production use so
-            # webhook signatures are actually verified.
-            import json
-            event = json.loads(payload)
-
+        """
+        Legacy one-shot handler, kept for the checkout.session.completed case
+        (one-time-payment mode). For the full subscription lifecycle
+        (renewals, failed payments, cancellations) callers should use
+        construct_event() instead and branch on the real event type —
+        those events don't carry a "payment_status" the way a Checkout
+        Session does, so squeezing them through this dataclass would lose
+        information.
+        """
+        event = self.construct_event(payload, signature)
         event_type = event["type"] if isinstance(event, dict) else event.type
         data_object = (event["data"]["object"] if isinstance(event, dict) else event.data.object)
 
@@ -242,3 +266,15 @@ class StripeCheckout:
             session_id=session_id,
             event_type=event_type,
         )
+
+    def construct_event(self, payload: bytes, signature: str):
+        """Verify (when STRIPE_WEBHOOK_SECRET is set) and return the raw Stripe event."""
+        webhook_secret = os.environ.get("STRIPE_WEBHOOK_SECRET")
+        if webhook_secret:
+            return stripe_sdk.Webhook.construct_event(payload, signature, webhook_secret)
+        # No webhook secret configured — fall back to parsing the event body
+        # directly. Set STRIPE_WEBHOOK_SECRET for production use so webhook
+        # signatures are actually verified (otherwise anyone who can guess
+        # this URL can fabricate a "payment succeeded" event).
+        import json
+        return json.loads(payload)

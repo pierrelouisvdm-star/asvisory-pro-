@@ -72,6 +72,7 @@ import SavingsComparisonCalculator from "@/pages/calculators/SavingsComparisonCa
 import TaxSavingsFinder from "@/pages/calculators/TaxSavingsFinder";
 import TaxComparison2025 from "@/pages/calculators/TaxComparison2025";
 import PublicToolsPage from "@/pages/PublicToolsPage";
+import MethodologyPage from "@/pages/MethodologyPage";
 import { RequestPasswordResetPage } from "@/pages/RequestPasswordResetPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { Toaster } from "@/components/ui/sonner";
@@ -79,7 +80,7 @@ import { CurrencyProvider } from "@/context/CurrencyContext";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { SubscriptionProvider } from "@/context/SubscriptionContext";
 import { ThemeProvider } from "@/context/ThemeContext";
-import { JurisdictionProvider } from "@/context/JurisdictionContext";
+import { JurisdictionProvider, useJurisdiction } from "@/context/JurisdictionContext";
 import { CalculatorGate } from "@/components/FeatureGate";
 import { ProtectedRoute, AdminRoute, JurisdictionRoute } from "@/components/ProtectedRoute";
 import { AIAdvisorButton } from "@/components/AIAdvisorChat";
@@ -111,13 +112,40 @@ const AuthenticatedRoute = ({ children }) => {
   return children;
 };
 
+// Direct link that opens the US version of the landing page automatically —
+// forces the jurisdiction toggle to US on arrival (and persists it, same as
+// the manual toggle does) rather than showing whatever jurisdiction a
+// previous visit left in localStorage, then renders the same LandingPage,
+// which already branches its whole copy/pricing/screenshots on isUS.
+const USLandingPage = () => {
+  const { jurisdiction, switchJurisdiction, jurisdictionChosen, markJurisdictionChosen } = useJurisdiction();
+
+  useEffect(() => {
+    if (jurisdiction !== 'US') {
+      switchJurisdiction('US');
+    }
+    // Also mark the jurisdiction gate as already-answered — a visitor who
+    // arrived via this specific US link shouldn't still get asked "Where
+    // are you based?" on top of the page we just forced to US for them.
+    if (!jurisdictionChosen) {
+      markJurisdictionChosen();
+    }
+  }, [jurisdiction, switchJurisdiction, jurisdictionChosen, markJurisdictionChosen]);
+
+  return <LandingPage />;
+};
+
 // Layout wrapper to conditionally show header/footer
 const AppLayout = ({ children }) => {
   const location = useLocation();
   const { isAuthenticated } = useAuth();
   const isPublicPage = ['/', '/auth', '/pricing'].includes(location.pathname) || location.pathname.startsWith('/subscription');
   const isPasswordResetPage = location.pathname === '/request-password-reset' || location.pathname === '/reset-password';
-  const hideLayout = location.pathname === '/auth' || isPasswordResetPage || (location.pathname === '/' && !isAuthenticated);
+  // /us and /usa are dedicated marketing entry points (LandingPage already
+  // renders its own full nav/footer) — the shared dashboard Header/Footer
+  // would just duplicate that chrome on top of it.
+  const isDedicatedLandingPage = location.pathname === '/us' || location.pathname === '/usa';
+  const hideLayout = location.pathname === '/auth' || isPasswordResetPage || isDedicatedLandingPage || (location.pathname === '/' && !isAuthenticated);
   
   return (
     <>
@@ -151,6 +179,11 @@ function App() {
                     <Route path="/request-password-reset" element={<RequestPasswordResetPage />} />
                     <Route path="/reset-password" element={<ResetPasswordPage />} />
                     <Route path="/welcome" element={<LandingPage />} />
+                    {/* Direct link for US marketing/ads — always opens the US
+                        version of the landing page, regardless of whatever
+                        jurisdiction a previous visit left saved. */}
+                    <Route path="/us" element={<USLandingPage />} />
+                    <Route path="/usa" element={<USLandingPage />} />
                   
                     {/* Pricing - accessible to all but shows different content */}
                   <Route path="/pricing" element={<PricingPage />} />
@@ -235,6 +268,8 @@ function App() {
                   <Route path="/us/tax-comparison-2025" element={<ProtectedRoute><JurisdictionRoute require="US"><TaxComparison2025 /></JurisdictionRoute></ProtectedRoute>} />
                   {/* Public landing page, no login required */}
                   <Route path="/tools" element={<JurisdictionRoute require="US"><PublicToolsPage /></JurisdictionRoute>} />
+                  {/* Public, no login required, no jurisdiction gate — works for both SA and US visitors */}
+                  <Route path="/methodology" element={<MethodologyPage />} />
                 </Routes>
               </AppLayout>
               <Toaster position="top-right" />

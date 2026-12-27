@@ -49,6 +49,7 @@ from routes.growth import router as growth_router
 from routes.voice import router as voice_router
 from routes.community import router as community_router
 from routes.funds import router as funds_router
+from routes.paddle import router as paddle_router
 
 # Include route modules
 api_router.include_router(auth_router)
@@ -70,6 +71,7 @@ api_router.include_router(growth_router)
 api_router.include_router(voice_router)
 api_router.include_router(community_router)
 api_router.include_router(funds_router)
+api_router.include_router(paddle_router)
 
 # Health check endpoint
 @api_router.get("/health")
@@ -79,35 +81,58 @@ async def health_check():
 # Stripe webhook endpoint
 from fastapi import Request
 from utils.emergent_compat import StripeCheckout
+import stripe as stripe_sdk
+from utils.stripe_subscription_events import (
+    handle_invoice_payment_succeeded,
+    handle_invoice_payment_failed,
+    handle_subscription_deleted,
+)
 
 @api_router.post("/webhook/stripe")
 async def stripe_webhook(request: Request):
-    """Handle Stripe webhook events"""
+    """
+    Handle Stripe webhook events — both the initial checkout.session.completed
+    (kept for the one-time-payment legacy shape, and as a cheap idempotent
+    mirror of what the success-page poll already does for subscriptions) and
+    the real recurring-billing lifecycle events, which have no success page
+    to fall back on since no customer is present when they fire:
+    invoice.payment_succeeded (renewal), invoice.payment_failed (a renewal
+    charge failed), customer.subscription.deleted (canceled).
+    """
     api_key = os.environ.get("STRIPE_API_KEY")
     if not api_key:
         return {"status": "error", "message": "Stripe not configured"}
-    
+
     host_url = str(request.base_url).rstrip("/")
     webhook_url = f"{host_url}/api/webhook/stripe"
     stripe_checkout = StripeCheckout(api_key=api_key, webhook_url=webhook_url)
-    
+
     body = await request.body()
     signature = request.headers.get("Stripe-Signature")
-    
+
     try:
-        webhook_response = await stripe_checkout.handle_webhook(body, signature)
-        
-        # Process the webhook event
-        if webhook_response.payment_status == "paid":
-            session_id = webhook_response.session_id
-            # Update transaction and subscription
-            db.payment_transactions.update_one(
-                {"session_id": session_id},
-                {"$set": {"payment_status": "paid", "status": "complete"}}
-            )
-        
-        return {"status": "success", "event_type": webhook_response.event_type}
+        event = stripe_checkout.construct_event(body, signature)
+        event_type = event["type"] if isinstance(event, dict) else event.type
+        data_object = (event["data"]["object"] if isinstance(event, dict) else event.data.object)
+
+        if event_type == "checkout.session.completed":
+            payment_status = data_object.get("payment_status") if isinstance(data_object, dict) else getattr(data_object, "payment_status", None)
+            session_id = data_object.get("id") if isinstance(data_object, dict) else getattr(data_object, "id", None)
+            if payment_status == "paid" and session_id:
+                await db.payment_transactions.update_one(
+                    {"session_id": session_id},
+                    {"$set": {"payment_status": "paid", "status": "complete"}}
+                )
+        elif event_type == "invoice.payment_succeeded":
+            await handle_invoice_payment_succeeded(db, data_object, stripe_sdk)
+        elif event_type == "invoice.payment_failed":
+            await handle_invoice_payment_failed(db, data_object)
+        elif event_type == "customer.subscription.deleted":
+            await handle_subscription_deleted(db, data_object)
+
+        return {"status": "success", "event_type": event_type}
     except Exception as e:
+        logging.getLogger(__name__).error(f"Stripe webhook processing failed: {e}")
         return {"status": "error", "message": str(e)}
 
 # Include the main router

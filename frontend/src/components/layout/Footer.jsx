@@ -1,5 +1,6 @@
 import React from 'react';
-import { Calculator, Shield, Award, Clock, AlertTriangle, Download } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Calculator, Shield, BookOpen, Clock, AlertTriangle, Download } from 'lucide-react';
 import { FullDisclaimer } from '@/components/calculators/Disclaimer';
 import { INSTALL_PROMPT_REQUEST_EVENT } from '@/components/InstallPrompt';
 
@@ -20,15 +21,15 @@ export const Footer = () => {
               <p className="text-xs text-slate-400">Encrypted & access-controlled</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <Link to="/methodology" className="flex items-center gap-3 group">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/20">
-              <Award className="h-5 w-5 text-emerald-400" />
+              <BookOpen className="h-5 w-5 text-emerald-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-white">Certified</p>
-              <p className="text-xs text-slate-400">Industry standard</p>
+              <p className="text-sm font-medium text-white group-hover:text-emerald-400 transition-colors">Sourced</p>
+              <p className="text-xs text-slate-400">See our data sources</p>
             </div>
-          </div>
+          </Link>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/20">
               <Calculator className="h-5 w-5 text-emerald-400" />
@@ -68,6 +69,7 @@ export const Footer = () => {
             © {new Date().getFullYear()} Financial Advisory Pro. Professional Financial Calculator Suite.
           </p>
           <div className="flex items-center gap-4 text-sm text-slate-400">
+            <Link to="/methodology" className="hover:text-emerald-400 transition-colors">Methodology</Link>
             <span className="hover:text-emerald-400 cursor-pointer transition-colors">Privacy</span>
             <span className="hover:text-emerald-400 cursor-pointer transition-colors">Terms</span>
             <span className="hover:text-emerald-400 cursor-pointer transition-colors">Support</span>

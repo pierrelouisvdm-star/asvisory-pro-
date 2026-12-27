@@ -11,54 +11,63 @@ import {
   FileText, Info, CheckCircle2, MapPin, ChevronDown, ChevronUp, TrendingDown, Sparkles
 } from 'lucide-react';
 import {
-  US_FEDERAL_TAX_BRACKETS_2024,
-  US_STANDARD_DEDUCTIONS_2024,
   US_STATE_TAX_DATA,
   CURRENT_US_TAX_YEAR,
-  calculateFederalTax,
+  getUSTaxYearConfig,
   calculateStateTax,
   getStateList
 } from '@/data/usTaxData';
 import { Disclaimer } from '@/components/calculators/Disclaimer';
 import SEOHead from '@/components/SEOHead';
 
+// 2026 is the year whose return is actually being filed right now; 2027 is
+// offered alongside it as a forward-looking planning year once its figures
+// were sourced and verified (IRS Rev. Proc. 2026-35, Notice 2026-66, Rev.
+// Proc. 2026-24 — see the header comment in usTaxData.js for citations).
+const SELECTABLE_TAX_YEARS = [2026, 2027];
+
 const TaxCalculatorUS = () => {
+  const [taxYear, setTaxYear] = useState(CURRENT_US_TAX_YEAR);
   const [income, setIncome] = useState(75000);
   const [filingStatus, setFilingStatus] = useState('single');
   const [selectedState, setSelectedState] = useState('CA');
-  const [show2025Changes, setShow2025Changes] = useState(false);
+  const [showWhatChanged, setShowWhatChanged] = useState(false);
   const [useStandardDeduction, setUseStandardDeduction] = useState(true);
   const [itemizedDeductions, setItemizedDeductions] = useState(0);
   const [retirement401k, setRetirement401k] = useState(0);
   const [hsaContribution, setHsaContribution] = useState(0);
 
   const stateList = useMemo(() => getStateList(), []);
+  const yearConfig = useMemo(() => getUSTaxYearConfig(taxYear), [taxYear]);
+  const prevYearConfig = useMemo(() => getUSTaxYearConfig(taxYear - 1), [taxYear]);
+  const retirement401kLimit = yearConfig.retirementLimits.traditional401k.employeeLimit;
+  const hsaIndividualLimit = yearConfig.retirementLimits.hsa.individual;
 
   const calculations = useMemo(() => {
     // Pre-tax deductions
     const preTaxDeductions = retirement401k + hsaContribution;
     const adjustedGrossIncome = Math.max(0, income - preTaxDeductions);
-    
+
     // Calculate deduction to use
-    const standardDed = US_STANDARD_DEDUCTIONS_2024[filingStatus];
+    const standardDed = yearConfig.standardDeductions[filingStatus];
     const deductionUsed = useStandardDeduction ? standardDed : itemizedDeductions;
-    
+
     // Taxable income
     const taxableIncome = Math.max(0, adjustedGrossIncome - deductionUsed);
-    
+
     // Federal tax calculation
-    const brackets = US_FEDERAL_TAX_BRACKETS_2024[filingStatus];
+    const brackets = yearConfig.federalBrackets[filingStatus];
     let federalTax = 0;
     let remainingIncome = taxableIncome;
     const bracketBreakdown = [];
-    
+
     for (const bracket of brackets) {
       if (remainingIncome <= 0) break;
-      
+
       const taxableInBracket = Math.min(remainingIncome, bracket.max - bracket.min);
       const taxInBracket = taxableInBracket * bracket.rate;
       federalTax += taxInBracket;
-      
+
       if (taxableInBracket > 0) {
         bracketBreakdown.push({
           rate: bracket.rate * 100,
@@ -66,27 +75,29 @@ const TaxCalculatorUS = () => {
           tax: taxInBracket,
         });
       }
-      
+
       remainingIncome -= taxableInBracket;
     }
-    
+
     // State tax calculation
     const stateResult = calculateStateTax(taxableIncome, selectedState, filingStatus);
-    
-    // FICA taxes (Social Security + Medicare)
-    const socialSecurityTax = Math.min(income, 176100) * 0.062;
+
+    // FICA taxes (Social Security + Medicare) — SS wage base is year-specific,
+    // Medicare has no wage cap and its rates are fixed by statute.
+    const ssWageBase = yearConfig.socialSecurity.maxTaxableEarnings;
+    const socialSecurityTax = Math.min(income, ssWageBase) * yearConfig.socialSecurity.taxRate;
     const medicareTax = income * 0.0145;
     const additionalMedicare = income > 200000 ? (income - 200000) * 0.009 : 0;
     const ficaTax = socialSecurityTax + medicareTax + additionalMedicare;
-    
+
     // Total tax
     const totalTax = federalTax + stateResult.stateTax + ficaTax;
-    
+
     // Take-home pay
     const annualTakeHome = income - totalTax;
     const monthlyTakeHome = annualTakeHome / 12;
     const biweeklyTakeHome = annualTakeHome / 26;
-    
+
     return {
       grossIncome: income,
       preTaxDeductions,
@@ -96,6 +107,7 @@ const TaxCalculatorUS = () => {
       federalTax,
       stateTax: stateResult.stateTax,
       stateName: stateResult.stateName,
+      ssWageBase,
       socialSecurityTax,
       medicareTax,
       additionalMedicare,
@@ -109,7 +121,7 @@ const TaxCalculatorUS = () => {
       bracketBreakdown,
       marginalRate: bracketBreakdown.length > 0 ? bracketBreakdown[bracketBreakdown.length - 1].rate : 0,
     };
-  }, [income, filingStatus, selectedState, useStandardDeduction, itemizedDeductions, retirement401k, hsaContribution]);
+  }, [income, filingStatus, selectedState, useStandardDeduction, itemizedDeductions, retirement401k, hsaContribution, yearConfig]);
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-US', {
@@ -125,10 +137,10 @@ const TaxCalculatorUS = () => {
   return (
     <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8">
       <SEOHead
-        title={`${CURRENT_US_TAX_YEAR} US Tax Calculator, Federal + All 50 States`}
-        description={`Calculate your ${CURRENT_US_TAX_YEAR} federal and state income taxes. Updated ${CURRENT_US_TAX_YEAR} IRS brackets (Rev. Proc. 2025-32), all 50 states, FICA taxes, and retirement contribution deductions. Free.`}
+        title={`${taxYear} US Tax Calculator, Federal + All 50 States`}
+        description={`Calculate your ${taxYear} federal and state income taxes. Updated ${taxYear} IRS brackets, all 50 states, FICA taxes, and retirement contribution deductions. Free.`}
         path="/us/tax-calculator"
-        keywords={`${CURRENT_US_TAX_YEAR} tax calculator, federal income tax calculator ${CURRENT_US_TAX_YEAR}, ${CURRENT_US_TAX_YEAR} tax brackets, state income tax calculator, income tax estimator ${CURRENT_US_TAX_YEAR}, IRS tax calculator`}
+        keywords={`${taxYear} tax calculator, federal income tax calculator ${taxYear}, ${taxYear} tax brackets, state income tax calculator, income tax estimator ${taxYear}, IRS tax calculator`}
       />
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
@@ -142,49 +154,110 @@ const TaxCalculatorUS = () => {
             </h1>
           </div>
           <p className="text-muted-foreground max-w-2xl mx-auto">
-            Calculate your federal and state income taxes for the {CURRENT_US_TAX_YEAR} tax year.
+            Calculate your federal and state income taxes for the {taxYear} tax year.
             Includes all 50 states, FICA taxes, and retirement contribution deductions.
           </p>
-          <Badge className="mt-3 bg-blue-500/10 text-blue-500 border-blue-500/20">
-            {CURRENT_US_TAX_YEAR} Tax Year
-          </Badge>
+
+          {/* Tax year toggle — 2026 is what's actually being filed right now;
+              2027 is offered for forward-looking planning once its figures
+              were sourced and verified (see Disclaimer below for citations). */}
+          <div className="flex items-center justify-center gap-2 mt-3" data-testid="tax-year-toggle">
+            {SELECTABLE_TAX_YEARS.map((year) => (
+              <button
+                key={year}
+                onClick={() => setTaxYear(year)}
+                data-testid={`tax-year-${year}`}
+                className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                  taxYear === year
+                    ? 'bg-blue-500/15 text-blue-500 border-blue-500/40'
+                    : 'bg-transparent text-muted-foreground border-border hover:text-foreground'
+                }`}
+              >
+                {year} {year === CURRENT_US_TAX_YEAR ? 'Filing' : 'Planning'}
+              </button>
+            ))}
+          </div>
+          {taxYear !== CURRENT_US_TAX_YEAR && (
+            <p className="text-xs text-muted-foreground mt-2 max-w-md mx-auto">
+              {taxYear} figures are for planning ahead — the return you're actually filing right now is for {CURRENT_US_TAX_YEAR}.
+            </p>
+          )}
 
           {/* What Changed this tax year */}
           <div className="mt-4 max-w-2xl mx-auto">
             <button
-              onClick={() => setShow2025Changes(s => !s)}
+              onClick={() => setShowWhatChanged(s => !s)}
               className="flex items-center gap-2 text-sm text-amber-500 hover:text-amber-400 transition-colors mx-auto"
               data-testid="what-changed-toggle"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              What changed for {CURRENT_US_TAX_YEAR}?
-              {show2025Changes ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              What changed for {taxYear}?
+              {showWhatChanged ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
-            {show2025Changes && (
+            {showWhatChanged && (
               <div className="mt-3 p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 text-left animate-fade-in" data-testid="what-changed-panel">
-                <p className="text-xs font-semibold text-amber-500 mb-3 uppercase tracking-wide">Key {CURRENT_US_TAX_YEAR} Changes vs {CURRENT_US_TAX_YEAR - 1} (Rev. Proc. 2025-32, incl. One Big Beautiful Bill Act)</p>
+                <p className="text-xs font-semibold text-amber-500 mb-3 uppercase tracking-wide">
+                  Key {taxYear} Changes vs {taxYear - 1}
+                </p>
                 <div className="grid sm:grid-cols-2 gap-2">
                   {[
-                    { label: 'Standard Deduction (Single)', change: '+$350', detail: '$16,100 (was $15,750)', positive: true },
-                    { label: 'Standard Deduction (MFJ)', change: '+$700', detail: '$32,200 (was $31,500)', positive: true },
-                    { label: 'SS Wage Base', change: '+$8,400', detail: '$184,500 (was $176,100)', positive: false },
-                    { label: '401(k) Employee Limit', change: '+$1,000', detail: '$24,500 (was $23,500)', positive: true },
-                    { label: 'HSA Individual Limit', change: '+$100', detail: '$4,400 (was $4,300)', positive: true },
-                    { label: 'HSA Family Limit', change: '+$200', detail: '$8,750 (was $8,550)', positive: true },
-                    { label: '22% Bracket Top (Single)', change: 'Widened', detail: 'Now $105,700 (was $103,350)', positive: true },
-                    { label: 'Estate Tax Exemption', change: '+$1.01M', detail: '$15M (was $13.99M), made permanent by OBBBA', positive: true },
-                  ].map((item, i) => (
-                    <div key={i} className="flex items-start gap-2 p-2 rounded-lg bg-background/60">
-                      <span className={`text-xs font-bold mt-0.5 flex-shrink-0 ${item.positive ? 'text-emerald-500' : 'text-red-400'}`}>{item.change}</span>
-                      <div>
-                        <p className="text-xs font-medium text-foreground">{item.label}</p>
-                        <p className="text-xs text-muted-foreground">{item.detail}</p>
+                    {
+                      label: 'Standard Deduction (Single)',
+                      curr: yearConfig.standardDeductions.single,
+                      prev: prevYearConfig.standardDeductions.single,
+                    },
+                    {
+                      label: 'Standard Deduction (MFJ)',
+                      curr: yearConfig.standardDeductions.marriedJoint,
+                      prev: prevYearConfig.standardDeductions.marriedJoint,
+                    },
+                    {
+                      label: 'SS Wage Base',
+                      curr: yearConfig.socialSecurity.maxTaxableEarnings,
+                      prev: prevYearConfig.socialSecurity.maxTaxableEarnings,
+                    },
+                    {
+                      label: '401(k) Employee Limit',
+                      curr: yearConfig.retirementLimits.traditional401k.employeeLimit,
+                      prev: prevYearConfig.retirementLimits.traditional401k.employeeLimit,
+                    },
+                    {
+                      label: 'HSA Individual Limit',
+                      curr: yearConfig.retirementLimits.hsa.individual,
+                      prev: prevYearConfig.retirementLimits.hsa.individual,
+                    },
+                    {
+                      label: 'HSA Family Limit',
+                      curr: yearConfig.retirementLimits.hsa.family,
+                      prev: prevYearConfig.retirementLimits.hsa.family,
+                    },
+                    {
+                      label: '22% Bracket Top (Single)',
+                      curr: yearConfig.federalBrackets.single[2].min,
+                      prev: prevYearConfig.federalBrackets.single[2].min,
+                    },
+                    {
+                      label: 'Estate Tax Exemption',
+                      curr: yearConfig.estateTax.exemptionIndividual,
+                      prev: prevYearConfig.estateTax.exemptionIndividual,
+                    },
+                  ].map((item, i) => {
+                    const diff = item.curr - item.prev;
+                    return (
+                      <div key={i} className="flex items-start gap-2 p-2 rounded-lg bg-background/60">
+                        <span className={`text-xs font-bold mt-0.5 flex-shrink-0 ${diff >= 0 ? 'text-emerald-500' : 'text-red-400'}`}>
+                          {diff >= 0 ? '+' : '-'}{formatCurrency(Math.abs(diff))}
+                        </span>
+                        <div>
+                          <p className="text-xs font-medium text-foreground">{item.label}</p>
+                          <p className="text-xs text-muted-foreground">{formatCurrency(item.curr)} (was {formatCurrency(item.prev)})</p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <p className="text-xs text-muted-foreground mt-3">
-                  Wider brackets + higher standard deduction = most Americans will owe slightly <span className="text-emerald-500 font-medium">less tax in {CURRENT_US_TAX_YEAR}</span> on the same income. The One Big Beautiful Bill Act also made the 2017 tax cuts permanent.
+                  Wider brackets + a higher standard deduction mean most Americans owe slightly <span className="text-emerald-500 font-medium">less tax in {taxYear}</span> on the same income.
                 </p>
               </div>
             )}
@@ -281,7 +354,7 @@ const TaxCalculatorUS = () => {
                   <div className="p-3 bg-muted/50 rounded-lg">
                     <p className="text-sm text-muted-foreground">Standard Deduction</p>
                     <p className="text-xl font-bold text-foreground">
-                      {formatCurrency(US_STANDARD_DEDUCTIONS_2024[filingStatus])}
+                      {formatCurrency(yearConfig.standardDeductions[filingStatus])}
                     </p>
                   </div>
                 ) : (
@@ -308,12 +381,12 @@ const TaxCalculatorUS = () => {
                       id="401k"
                       type="number"
                       value={retirement401k}
-                      onChange={(e) => setRetirement401k(Math.min(Number(e.target.value), 23500))}
+                      onChange={(e) => setRetirement401k(Math.min(Number(e.target.value), retirement401kLimit))}
                       className="pl-8"
-                      max={23500}
+                      max={retirement401kLimit}
                     />
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">Max: $23,500 (2025)</p>
+                  <p className="text-xs text-muted-foreground mt-1">Max: {formatCurrency(retirement401kLimit)} ({taxYear})</p>
                 </div>
 
                 <div>
@@ -324,12 +397,12 @@ const TaxCalculatorUS = () => {
                       id="hsa"
                       type="number"
                       value={hsaContribution}
-                      onChange={(e) => setHsaContribution(Math.min(Number(e.target.value), 4300))}
+                      onChange={(e) => setHsaContribution(Math.min(Number(e.target.value), hsaIndividualLimit))}
                       className="pl-8"
-                      max={4300}
+                      max={hsaIndividualLimit}
                     />
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">Max: $4,300 individual (2025)</p>
+                  <p className="text-xs text-muted-foreground mt-1">Max: {formatCurrency(hsaIndividualLimit)} individual ({taxYear})</p>
                 </div>
               </CardContent>
             </Card>
@@ -523,7 +596,7 @@ const TaxCalculatorUS = () => {
                         <div className="flex justify-between items-center">
                           <div>
                             <p className="font-medium">Social Security</p>
-                            <p className="text-sm text-muted-foreground">6.2% on income up to $176,100 (2025)</p>
+                            <p className="text-sm text-muted-foreground">{(yearConfig.socialSecurity.taxRate * 100).toFixed(1)}% on income up to {formatCurrency(calculations.ssWageBase)} ({taxYear})</p>
                           </div>
                           <span className="font-bold">{formatCurrency(calculations.socialSecurityTax)}</span>
                         </div>
@@ -586,8 +659,8 @@ const TaxCalculatorUS = () => {
           </div>
         </div>
 
-        <Disclaimer 
-          text={`This calculator provides estimates based on ${CURRENT_US_TAX_YEAR} federal and state tax rates (Rev. Proc. 2025-32). Your actual tax liability may differ based on credits, additional income sources, and other factors. Consult a CPA or tax professional for personalized advice.`}
+        <Disclaimer
+          text={`This calculator provides estimates based on ${taxYear} federal and state tax rates${taxYear === 2027 ? ' (IRS Rev. Proc. 2026-35 and Notice 2026-66, a forward-looking planning year — the return you file in early ' + (taxYear + 1) + ' is still for ' + CURRENT_US_TAX_YEAR + ')' : ' (IRS Rev. Proc. 2025-32)'}. Your actual tax liability may differ based on credits, additional income sources, and other factors. Consult a CPA or tax professional for personalized advice.`}
         />
       </div>
     </div>

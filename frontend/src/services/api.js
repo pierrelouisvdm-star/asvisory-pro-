@@ -365,6 +365,15 @@ export const paymentsApi = {
     return handleResponse(response);
   },
 
+  createPaddleCheckout: async (billingCycle) => {
+    const response = await fetch(`${API_URL}/api/payments/paddle/checkout`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ billing_cycle: billingCycle }),
+    });
+    return handleResponse(response);
+  },
+
   getPaystackStatus: async (reference) => {
     const response = await fetch(`${API_URL}/api/payments/paystack-status/${reference}`, {
       headers: getHeaders(),

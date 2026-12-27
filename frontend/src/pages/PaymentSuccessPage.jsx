@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { paymentsApi } from '@/services/api';
+import { trackPurchase } from '@/services/analytics';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, Loader2, XCircle } from 'lucide-react';
@@ -43,6 +44,20 @@ export const PaymentSuccessPage = () => {
         await refreshSubscription();
         setStatus('success');
         setMessage('Payment successful! Your premium access is now active.');
+        // Guard against double-counting in GA4 if this page is reloaded —
+        // Paystack's own status endpoint legitimately returns the same
+        // "success" result again on a repeat visit (e.g. back/refresh).
+        const trackedKey = `ga_tracked_purchase_${ref}`;
+        if (result.amount != null && !sessionStorage.getItem(trackedKey)) {
+          trackPurchase({
+            transactionId: ref,
+            value: result.amount,
+            currency: result.currency,
+            billingCycle: result.billing_cycle,
+            paymentMethod: 'paystack',
+          });
+          sessionStorage.setItem(trackedKey, 'true');
+        }
         return;
       }
 

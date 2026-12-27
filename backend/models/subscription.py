@@ -19,8 +19,8 @@ PRICING = {
         BillingCycle.ANNUAL: {"zar": 0.0, "usd": 0.0},
     },
     SubscriptionTier.PREMIUM: {
-        BillingCycle.MONTHLY: {"zar": 299.0, "usd": 22.0},
-        BillingCycle.ANNUAL: {"zar": 2499.0, "usd": 249.0},  # ZAR: ~R1,089 saved vs monthly; USD: ~$15 saved vs monthly
+        BillingCycle.MONTHLY: {"zar": 299.0, "usd": 19.99},
+        BillingCycle.ANNUAL: {"zar": 2499.0, "usd": 199.99},  # ZAR: ~R1,089 saved vs monthly; USD: ~$40 saved vs monthly
     },
 }
 

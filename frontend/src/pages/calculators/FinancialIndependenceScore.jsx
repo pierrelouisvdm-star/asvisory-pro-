@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RadialBarChart, RadialBar, PolarAngleAxis, ResponsiveContainer } from 'recharts';
-import { Award, CheckCircle2, AlertCircle, TrendingUp, Share2, Copy } from 'lucide-react';
+import { Award, CheckCircle2, AlertCircle, TrendingUp, Share2, Copy, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Disclaimer } from '@/components/calculators/Disclaimer';
 import SEOHead from '@/components/SEOHead';
@@ -263,6 +264,23 @@ export default function FinancialIndependenceScore() {
                 </div>
               );
             })}
+          </CardContent>
+        </Card>
+
+        {/* Premium Upsell */}
+        <Card className="bg-gradient-to-br from-emerald-500/10 to-card border-emerald-500/30 border-2">
+          <CardContent className="p-5 text-center">
+            <p className="font-semibold text-foreground mb-1">A score tells you where you stand. A plan tells you what to do next.</p>
+            <p className="text-sm text-muted-foreground mb-4 max-w-lg mx-auto">
+              Go beyond the quiz with 30+ professional-grade calculators for retirement, tax planning,
+              RSUs, real estate and more &mdash; all built on 2026 IRS data.
+            </p>
+            <Link to="/pricing">
+              <Button size="lg" className="bg-emerald-500 hover:bg-emerald-600 text-[#06120a] font-semibold" data-testid="fi-upgrade-cta">
+                See Plans from $19.99/mo
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </Link>
           </CardContent>
         </Card>
 
