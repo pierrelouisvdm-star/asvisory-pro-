@@ -1,161 +1,192 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
 
   <!-- Public pages -->
+  <!-- / and /us are the two real, distinct marketing homepages (ZA and US
+       content). /welcome and /usa render identically to these and
+       self-canonicalize to them (see LandingPage.jsx), so they're
+       deliberately not listed here as separate entries. -->
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/welcome</loc>
+    <loc>https://advisorypro.co.za/</loc>
+    <xhtml:link rel="alternate" hreflang="en-ZA" href="https://advisorypro.co.za/" />
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://advisorypro.co.za/us" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://advisorypro.co.za/" />
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/tools</loc>
+    <loc>https://advisorypro.co.za/us</loc>
+    <xhtml:link rel="alternate" hreflang="en-ZA" href="https://advisorypro.co.za/" />
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://advisorypro.co.za/us" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://advisorypro.co.za/" />
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/pricing</loc>
+    <loc>https://advisorypro.co.za/tools</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://advisorypro.co.za/pricing</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://advisorypro.co.za/privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://advisorypro.co.za/terms</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://advisorypro.co.za/refund-policy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
   </url>
 
   <!-- US Calculators — High traffic keywords -->
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/tax-calculator</loc>
+    <loc>https://advisorypro.co.za/us/tax-calculator</loc>
     <changefreq>yearly</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/paycheck</loc>
+    <loc>https://advisorypro.co.za/us/paycheck</loc>
     <changefreq>yearly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/fire-calculator</loc>
+    <loc>https://advisorypro.co.za/us/fire-calculator</loc>
     <changefreq>yearly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/home-affordability</loc>
+    <loc>https://advisorypro.co.za/us/home-affordability</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/fi-score</loc>
+    <loc>https://advisorypro.co.za/us/fi-score</loc>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/tax-comparison-2025</loc>
+    <loc>https://advisorypro.co.za/us/tax-comparison-2025</loc>
     <changefreq>yearly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/tax-savings-finder</loc>
+    <loc>https://advisorypro.co.za/us/tax-savings-finder</loc>
     <changefreq>yearly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/capital-gains</loc>
+    <loc>https://advisorypro.co.za/us/capital-gains</loc>
     <changefreq>yearly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/rmd</loc>
+    <loc>https://advisorypro.co.za/us/rmd</loc>
     <changefreq>yearly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/roth-conversion</loc>
+    <loc>https://advisorypro.co.za/us/roth-conversion</loc>
     <changefreq>yearly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/401k-calculator</loc>
+    <loc>https://advisorypro.co.za/us/401k-calculator</loc>
     <changefreq>yearly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/roth-ira</loc>
+    <loc>https://advisorypro.co.za/us/roth-ira</loc>
     <changefreq>yearly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/hsa</loc>
+    <loc>https://advisorypro.co.za/us/hsa</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/529</loc>
+    <loc>https://advisorypro.co.za/us/529</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/social-security</loc>
+    <loc>https://advisorypro.co.za/us/social-security</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/student-loan</loc>
+    <loc>https://advisorypro.co.za/us/student-loan</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/self-employed</loc>
+    <loc>https://advisorypro.co.za/us/self-employed</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/irmaa</loc>
+    <loc>https://advisorypro.co.za/us/irmaa</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/w4-optimizer</loc>
+    <loc>https://advisorypro.co.za/us/w4-optimizer</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/rent-vs-buy</loc>
+    <loc>https://advisorypro.co.za/us/rent-vs-buy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/rsu-calculator</loc>
+    <loc>https://advisorypro.co.za/us/rsu-calculator</loc>
     <changefreq>yearly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/aca-subsidy</loc>
+    <loc>https://advisorypro.co.za/us/aca-subsidy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/amt-calculator</loc>
+    <loc>https://advisorypro.co.za/us/amt-calculator</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/freelancer-rate</loc>
+    <loc>https://advisorypro.co.za/us/freelancer-rate</loc>
     <changefreq>yearly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/tax-calendar</loc>
+    <loc>https://advisorypro.co.za/us/tax-calendar</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/savings-comparison</loc>
+    <loc>https://advisorypro.co.za/us/savings-comparison</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/mega-backdoor-roth</loc>
+    <loc>https://advisorypro.co.za/us/mega-backdoor-roth</loc>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://fire-calc-preview.preview.emergentagent.com/us/dca-vs-lump-sum</loc>
+    <loc>https://advisorypro.co.za/us/dca-vs-lump-sum</loc>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>

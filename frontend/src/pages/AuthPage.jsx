@@ -492,7 +492,7 @@ export const AuthPage = () => {
                 <>
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-semibold mb-2">
                     <Flame className="h-3 w-3" />
-                    Founding Member: {isUS ? `$${founding.price}` : `R${founding.price}`}/year, locked in forever
+                    Founding Member: {isUS ? `$${founding.monthly_price}/mo` : `R${founding.monthly_price}/mo`} or {isUS ? `$${founding.annual_price}/year` : `R${founding.annual_price}/year`}, locked in forever
                   </div>
                   <p className="text-xs text-amber-500/80 mb-2 flex items-center gap-1.5">
                     <Globe className="h-3 w-3" />
@@ -503,9 +503,9 @@ export const AuthPage = () => {
               <p className="text-muted-foreground text-sm">
                 {isFoundingActive ? (
                   isUS ? (
-                    <>$19.99/month, or <span className="line-through">$199.99</span> <span className="text-amber-500 font-medium">${founding.price}/year</span> as a founding member</>
+                    <><span className="line-through">$19.99</span> <span className="text-amber-500 font-medium">${founding.monthly_price}/month</span>, or <span className="line-through">$199.99</span> <span className="text-amber-500 font-medium">${founding.annual_price}/year</span> as a founding member</>
                   ) : (
-                    <>R299/month, or <span className="line-through">R2,499</span> <span className="text-amber-500 font-medium">R{founding.price}/year</span> as a founding member</>
+                    <><span className="line-through">R299</span> <span className="text-amber-500 font-medium">R{founding.monthly_price}/month</span>, or <span className="line-through">R2,499</span> <span className="text-amber-500 font-medium">R{founding.annual_price}/year</span> as a founding member</>
                   )
                 ) : isUS ? (
                   <>
@@ -558,7 +558,16 @@ export const AuthPage = () => {
                     </div>
                     <div className="text-right ml-4">
                       <div className="flex items-baseline">
-                        <span className="text-2xl font-bold text-foreground">{tier.price}</span>
+                        {tier.name === 'Premium' && isFoundingActive ? (
+                          <>
+                            <span className="text-sm text-muted-foreground line-through mr-1">{tier.price}</span>
+                            <span className="text-2xl font-bold text-foreground">
+                              {isUS ? `$${founding.monthly_price}` : `R${founding.monthly_price}`}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-2xl font-bold text-foreground">{tier.price}</span>
+                        )}
                         <span className="text-muted-foreground text-sm">{tier.period}</span>
                       </div>
                       {tier.name === 'Premium' && tier.annualPrice && (
@@ -566,7 +575,7 @@ export const AuthPage = () => {
                           <p className="text-xs mt-0.5">
                             or <span className="line-through text-muted-foreground">{tier.annualPrice}</span>{' '}
                             <span className="text-amber-500 font-semibold">
-                              {isUS ? `$${founding.price}` : `R${founding.price}`}{tier.annualPeriod}
+                              {isUS ? `$${founding.annual_price}` : `R${founding.annual_price}`}{tier.annualPeriod}
                             </span>
                           </p>
                         ) : (

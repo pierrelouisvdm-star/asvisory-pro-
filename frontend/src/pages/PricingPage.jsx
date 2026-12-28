@@ -61,13 +61,15 @@ export const PricingPage = () => {
   // Paystack / Stripe state
   const [paymentLoading, setPaymentLoading] = useState(false);
 
-  // Founding-member promo (first 200 annual subscribers per jurisdiction, 400 total)
+  // Founding-member promo (first 200 subscribers per jurisdiction, either
+  // billing cycle, 400 total) — $14.99/mo or R224/mo, or $149/R1499 annual.
   const [foundingStatus, setFoundingStatus] = useState(null);
   useEffect(() => {
     subscriptionApi.getFoundingStatus().then(setFoundingStatus).catch(() => {});
   }, []);
   const founding = foundingStatus?.[isUS ? 'usd' : 'zar'];
-  const isFoundingActive = billingPeriod === 'annual' && founding?.remaining > 0;
+  const isFoundingActive = founding?.remaining > 0;
+  const foundingPrice = billingPeriod === 'annual' ? founding?.annual_price : founding?.monthly_price;
 
   const handleRedeemCoupon = async (e) => {
     e.preventDefault();
@@ -308,7 +310,11 @@ export const PricingPage = () => {
                       🔥 Founding Member Pricing • Price locked in forever + priority support
                     </div>
                     <p className="text-xs text-slate-500 mb-2">
-                      Limited to the first 200 members. Price reverts to {isUS ? `$${ANNUAL_PRICE_USD}/year` : `R${ANNUAL_PRICE.toLocaleString()}/year`} once filled.
+                      Limited to the first 200 members. Price reverts to {
+                        billingPeriod === 'annual'
+                          ? (isUS ? `$${ANNUAL_PRICE_USD}/year` : `R${ANNUAL_PRICE.toLocaleString()}/year`)
+                          : (isUS ? `$${PREMIUM_PRICE_USD}/month` : `R${PREMIUM_PRICE}/month`)
+                      } once filled.
                     </p>
                   </>
                 )}
@@ -319,7 +325,7 @@ export const PricingPage = () => {
                         {isFoundingActive ? (
                           <>
                             <span className="text-2xl text-slate-500 line-through mr-2">${ANNUAL_PRICE_USD}</span>
-                            <span className="text-5xl font-bold text-white">${founding.price}</span>
+                            <span className="text-5xl font-bold text-white">${foundingPrice}</span>
                             <span className="text-slate-400 ml-2">/year</span>
                           </>
                         ) : (
@@ -329,14 +335,24 @@ export const PricingPage = () => {
                           </>
                         )}
                         <p className="text-emerald-400 text-sm mt-2">
-                          Only ${((isFoundingActive ? founding.price : ANNUAL_PRICE_USD) / 12).toFixed(2)}/month • Save ${isFoundingActive ? (PREMIUM_PRICE_USD * 12 - founding.price) : ANNUAL_SAVINGS_USD}
+                          Only ${((isFoundingActive ? foundingPrice : ANNUAL_PRICE_USD) / 12).toFixed(2)}/month • Save ${isFoundingActive ? (PREMIUM_PRICE_USD * 12 - foundingPrice) : ANNUAL_SAVINGS_USD}
                         </p>
                         <p className="text-slate-500 text-xs mt-1">7-day money-back guarantee</p>
                       </>
                     ) : (
                       <>
-                        <span className="text-5xl font-bold text-white">${PREMIUM_PRICE_USD}</span>
-                        <span className="text-slate-400 ml-2">/month</span>
+                        {isFoundingActive ? (
+                          <>
+                            <span className="text-2xl text-slate-500 line-through mr-2">${PREMIUM_PRICE_USD}</span>
+                            <span className="text-5xl font-bold text-white">${foundingPrice}</span>
+                            <span className="text-slate-400 ml-2">/month</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-5xl font-bold text-white">${PREMIUM_PRICE_USD}</span>
+                            <span className="text-slate-400 ml-2">/month</span>
+                          </>
+                        )}
                         <p className="text-emerald-400 text-sm mt-2">Cancel anytime</p>
                       </>
                     )}
@@ -348,7 +364,7 @@ export const PricingPage = () => {
                         {isFoundingActive ? (
                           <>
                             <span className="text-2xl text-slate-500 line-through mr-2">R{ANNUAL_PRICE}</span>
-                            <span className="text-5xl font-bold text-white">R{founding.price}</span>
+                            <span className="text-5xl font-bold text-white">R{foundingPrice}</span>
                             <span className="text-slate-400 ml-2">/year</span>
                           </>
                         ) : (
@@ -358,14 +374,24 @@ export const PricingPage = () => {
                           </>
                         )}
                         <p className="text-emerald-400 text-sm mt-2">
-                          Only R{Math.round((isFoundingActive ? founding.price : ANNUAL_PRICE) / 12)}/month • Save R{isFoundingActive ? (PREMIUM_PRICE * 12 - founding.price) : ANNUAL_SAVINGS}
+                          Only R{Math.round((isFoundingActive ? foundingPrice : ANNUAL_PRICE) / 12)}/month • Save R{isFoundingActive ? (PREMIUM_PRICE * 12 - foundingPrice) : ANNUAL_SAVINGS}
                         </p>
                         <p className="text-slate-500 text-xs mt-1">7-day money-back guarantee</p>
                       </>
                     ) : (
                       <>
-                        <span className="text-5xl font-bold text-white">R{PREMIUM_PRICE}</span>
-                        <span className="text-slate-400 ml-2">/month</span>
+                        {isFoundingActive ? (
+                          <>
+                            <span className="text-2xl text-slate-500 line-through mr-2">R{PREMIUM_PRICE}</span>
+                            <span className="text-5xl font-bold text-white">R{foundingPrice}</span>
+                            <span className="text-slate-400 ml-2">/month</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-5xl font-bold text-white">R{PREMIUM_PRICE}</span>
+                            <span className="text-slate-400 ml-2">/month</span>
+                          </>
+                        )}
                         <p className="text-emerald-400 text-sm mt-2">Cancel anytime</p>
                       </>
                     )}
@@ -424,7 +450,7 @@ export const PricingPage = () => {
                       <CreditCard className="h-5 w-5 mr-2" />
                     )}
                     {isUS
-                      ? (billingPeriod === 'annual' ? `Get Annual Access, $${isFoundingActive ? founding.price : ANNUAL_PRICE_USD}` : `Get Monthly Access, $${PREMIUM_PRICE_USD}/mo`)
+                      ? (billingPeriod === 'annual' ? `Get Annual Access, $${isFoundingActive ? foundingPrice : ANNUAL_PRICE_USD}` : `Get Monthly Access, $${isFoundingActive ? foundingPrice : PREMIUM_PRICE_USD}/mo`)
                       : 'Subscribe with Paystack'}
                   </Button>
                   <p className="text-center text-xs text-slate-500 mt-3">

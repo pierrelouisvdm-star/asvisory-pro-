@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -368,6 +368,22 @@ const ContactForm = () => {
 
 export const LandingPage = () => {
   const { isUS } = useJurisdiction();
+  const location = useLocation();
+  // This component renders at 4 real routes (/, /welcome, /us, /usa), all
+  // with identical content per jurisdiction. Previously every one of them
+  // hardcoded the same canonical path regardless of which URL was actually
+  // requested — so Google could never index /us as its own distinct page;
+  // everything consolidated onto one URL, which defaults to ZA content with
+  // no stored jurisdiction preference (exactly what a fresh crawl sees).
+  // /welcome and /usa are real duplicates of / and /us respectively, so they
+  // self-canonicalize to the page they duplicate instead of listing twice.
+  const CANONICAL_PATH_ALIAS = { '/welcome': '/', '/usa': '/us' };
+  const canonicalPath = CANONICAL_PATH_ALIAS[location.pathname] || location.pathname;
+  const landingHreflangs = [
+    { lang: 'en-ZA', path: '/' },
+    { lang: 'en-US', path: '/us' },
+    { lang: 'x-default', path: '/' },
+  ];
 
   const [foundingStatus, setFoundingStatus] = useState(null);
   useEffect(() => {
@@ -533,11 +549,12 @@ export const LandingPage = () => {
           ? "Make better financial decisions, faster. 30+ professional financial calculators for Americans. 2026 IRS brackets, FIRE planning, RSU taxes, home affordability, Medicare IRMAA."
           : "20+ professional financial calculators for South Africans. SA Tax Hub, RA, TFSA, CGT, retirement planning, updated for 2026/2027 tax year."
         }
-        path="/welcome"
+        path={canonicalPath}
         keywords={isUS
           ? "financial calculators 2026, FIRE calculator, tax calculator 2026, RSU tax calculator, home affordability, financial independence"
           : "South African financial calculators, SA tax calculator, TFSA calculator, RA tax savings, CGT calculator South Africa"
         }
+        hreflangs={landingHreflangs}
       />
       {/* Sticky nav — logo, section jump links, region + sign in */}
       <div className="sticky top-0 z-50 bg-[#070a0f]/90 backdrop-blur-md border-b border-white/10">
@@ -636,8 +653,8 @@ export const LandingPage = () => {
               <p className="text-sm text-slate-500">
                 {isFoundingActive
                   ? (isUS
-                      ? `$19.99/month, or $${founding.price}/year as a founding member (reverts to $199.99/year once the first 200 spots fill) • Have a coupon? Apply at signup`
-                      : `R299/month, or R${founding.price}/year as a founding member (reverts to R2,499/year once the first 200 spots fill) • Have a coupon? Apply at signup`)
+                      ? `$${founding.monthly_price}/month or $${founding.annual_price}/year as a founding member (reverts to $19.99/month or $199.99/year once the first 200 spots fill) • Have a coupon? Apply at signup`
+                      : `R${founding.monthly_price}/month or R${founding.annual_price}/year as a founding member (reverts to R299/month or R2,499/year once the first 200 spots fill) • Have a coupon? Apply at signup`)
                   : (isUS ? '$19.99/month or $199.99/year (Save $40!) • Have a coupon? Apply at signup' : 'R299/month or R2,499/year (Save R1,089!) • Have a coupon? Apply at signup')
                 }
               </p>
@@ -707,7 +724,7 @@ export const LandingPage = () => {
                     Founding Member Offer
                   </div>
                   <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white mb-4 leading-tight">
-                    Join the first 200 {isUS ? 'Americans' : 'South Africans'} and lock in {isUS ? `$${founding.price}` : `R${founding.price}`}/year, forever.
+                    Join the first 200 {isUS ? 'Americans' : 'South Africans'} and lock in {isUS ? `$${founding.annual_price}` : `R${founding.annual_price}`}/year, forever.
                   </h2>
                   <p className="text-slate-300 text-lg mb-6 max-w-xl">
                     Not a one-year discount, every future renewal stays at this price for life, plus priority support straight from the founder and team.
@@ -743,7 +760,7 @@ export const LandingPage = () => {
                   <p className="text-slate-400 text-sm uppercase tracking-wide mb-2">Founding Price</p>
                   <span className="text-2xl text-slate-500 line-through">{isUS ? '$199.99' : 'R2,499'}</span>
                   <div className="text-6xl font-extrabold text-amber-400 mb-1 mt-1">
-                    {isUS ? `$${founding.price}` : `R${founding.price}`}
+                    {isUS ? `$${founding.annual_price}` : `R${founding.annual_price}`}
                   </div>
                   <p className="text-slate-400 text-sm mb-4">/year, locked in forever</p>
                   <div className="inline-block px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
@@ -999,19 +1016,26 @@ export const LandingPage = () => {
                     🔥 Founding Member Pricing • Locked in forever + priority support
                   </div>
                   <p className="text-xs text-muted-foreground mb-3">
-                    Limited to the first 200 members. Price reverts to {isUS ? '$199.99/year' : 'R2,499/year'} once filled.
+                    Limited to the first 200 members. Price reverts to {isUS ? '$19.99/month or $199.99/year' : 'R299/month or R2,499/year'} once filled.
                   </p>
                 </>
               )}
               {isUS ? (
                 <div className="mb-6">
                   <div className="flex items-baseline justify-center gap-2">
-                    <span className="text-5xl font-bold text-foreground">$19.99</span>
+                    {isFoundingActive ? (
+                      <>
+                        <span className="text-2xl text-muted-foreground line-through">$19.99</span>
+                        <span className="text-5xl font-bold text-foreground">${founding.monthly_price}</span>
+                      </>
+                    ) : (
+                      <span className="text-5xl font-bold text-foreground">$19.99</span>
+                    )}
                     <span className="text-muted-foreground">/month</span>
                   </div>
                   {isFoundingActive ? (
                     <p className="text-emerald-500 text-sm mt-1">
-                      or <span className="line-through text-muted-foreground">$199.99</span> <span className="font-semibold">${founding.price}/year</span>
+                      or <span className="line-through text-muted-foreground">$199.99</span> <span className="font-semibold">${founding.annual_price}/year</span>
                     </p>
                   ) : (
                     <p className="text-emerald-500 text-sm mt-1">or $199.99/year, save $40</p>
@@ -1020,11 +1044,18 @@ export const LandingPage = () => {
                 </div>
               ) : (
                 <div className="mb-6">
-                  <span className="text-5xl font-bold text-foreground">R299</span>
+                  {isFoundingActive ? (
+                    <>
+                      <span className="text-2xl text-muted-foreground line-through">R299</span>{' '}
+                      <span className="text-5xl font-bold text-foreground">R{founding.monthly_price}</span>
+                    </>
+                  ) : (
+                    <span className="text-5xl font-bold text-foreground">R299</span>
+                  )}
                   <span className="text-muted-foreground ml-2">/month</span>
                   {isFoundingActive ? (
                     <p className="text-emerald-500 text-sm mt-1">
-                      or <span className="line-through text-muted-foreground">R2,499</span> <span className="font-semibold">R{founding.price}/year</span>
+                      or <span className="line-through text-muted-foreground">R2,499</span> <span className="font-semibold">R{founding.annual_price}/year</span>
                     </p>
                   ) : (
                     <p className="text-emerald-500 text-sm mt-1">or R2,499/year, save R1,089</p>

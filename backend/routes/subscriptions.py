@@ -121,15 +121,17 @@ async def create_checkout_session(
     currency = "usd" if checkout_data.jurisdiction == "US" else "zar"
     amount = PRICING[tier][billing_cycle][currency]
 
-    if billing_cycle == BillingCycle.ANNUAL and currency in FOUNDING_PRICING:
+    founding_prices_for_cycle = FOUNDING_PRICING.get(billing_cycle, {})
+    if currency in founding_prices_for_cycle:
         existing_sub = await db.subscriptions.find_one({"user_id": user_id})
         if existing_sub and existing_sub.get("founding_member") and existing_sub.get("founding_currency") == currency:
-            # Founding members keep their locked-in annual price on every renewal
+            # Founding members keep their locked-in price (whichever cycle
+            # they originally joined on) on every renewal
             amount = existing_sub["founding_price"]
         else:
             currency_founding_count = await count_founding_members_by_currency(db, currency)
             if currency_founding_count < FOUNDING_MEMBER_LIMIT_PER_JURISDICTION:
-                amount = FOUNDING_PRICING[currency]
+                amount = founding_prices_for_cycle[currency]
 
     # Initialize Stripe
     api_key = os.environ.get("STRIPE_API_KEY")
@@ -255,19 +257,29 @@ async def get_checkout_status(
             "current_period_end": period_end,
             "stripe_subscription_id": status.subscription_id,
             "stripe_customer_id": status.customer_id,
+            "last_payment_id": status.session_id,
+            "last_payment_amount": transaction.get("amount"),
+            "last_payment_date": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc)
         }
         existing_sub = await db.subscriptions.find_one({"user_id": transaction["user_id"]})
+        # Tracks the user's first-ever annual charge, for the 7-day refund window — never overwritten on renewal.
+        # Mirrors the same convention routes/payments.py (Paystack) and
+        # routes/paddle.py already use, so get_refund_eligibility() works
+        # identically regardless of which processor the athlete paid with.
+        if billing_cycle == BillingCycle.ANNUAL and not (existing_sub or {}).get("first_annual_payment_at"):
+            update_fields["first_annual_payment_at"] = datetime.now(timezone.utc)
+            update_fields["first_annual_payment_id"] = status.session_id
         transaction_currency = transaction.get("currency")
+        founding_prices_for_cycle = FOUNDING_PRICING.get(billing_cycle, {})
         is_founding_payment = (
-            billing_cycle == BillingCycle.ANNUAL
-            and transaction_currency in FOUNDING_PRICING
-            and transaction.get("amount") == FOUNDING_PRICING[transaction_currency]
+            transaction_currency in founding_prices_for_cycle
+            and transaction.get("amount") == founding_prices_for_cycle[transaction_currency]
         )
         if is_founding_payment:
             update_fields.update({
                 "founding_member": True,
-                "founding_price": FOUNDING_PRICING[transaction_currency],
+                "founding_price": founding_prices_for_cycle[transaction_currency],
                 "founding_currency": transaction_currency,
                 "priority_support": True,
             })
@@ -374,8 +386,16 @@ async def get_founding_status():
         "limit": FOUNDING_MEMBER_LIMIT,
         "limit_per_jurisdiction": FOUNDING_MEMBER_LIMIT_PER_JURISDICTION,
         "remaining": zar_remaining + usd_remaining,
-        "zar": {"price": FOUNDING_PRICING["zar"], "remaining": zar_remaining},
-        "usd": {"price": FOUNDING_PRICING["usd"], "remaining": usd_remaining},
+        "zar": {
+            "monthly_price": FOUNDING_PRICING[BillingCycle.MONTHLY]["zar"],
+            "annual_price": FOUNDING_PRICING[BillingCycle.ANNUAL]["zar"],
+            "remaining": zar_remaining,
+        },
+        "usd": {
+            "monthly_price": FOUNDING_PRICING[BillingCycle.MONTHLY]["usd"],
+            "annual_price": FOUNDING_PRICING[BillingCycle.ANNUAL]["usd"],
+            "remaining": usd_remaining,
+        },
     }
 
 

@@ -382,7 +382,7 @@ export const paymentsApi = {
   },
 
   requestRefund: async () => {
-    const response = await fetch(`${API_URL}/api/payments/paystack/refund`, {
+    const response = await fetch(`${API_URL}/api/payments/refund`, {
       method: 'POST',
       headers: getHeaders(),
     });

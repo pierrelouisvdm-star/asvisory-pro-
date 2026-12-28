@@ -25,14 +25,24 @@ PRICING = {
 }
 
 # Founding-member promo: the first FOUNDING_MEMBER_LIMIT_PER_JURISDICTION
-# annual Premium subscribers IN EACH JURISDICTION (SA and US counted
-# separately) get a discounted annual price, locked in for every future
-# renewal, plus priority support and a seat in the private Founding Advisor
-# Network. 200 SA + 200 US = 400 combined, shown as a single total in
-# marketing copy but gated per jurisdiction.
+# Premium subscribers IN EACH JURISDICTION (SA and US counted separately)
+# get a discounted price — on EITHER billing cycle — locked in for every
+# future renewal, plus priority support and a seat in the private Founding
+# Advisor Network. 200 SA + 200 US = 400 combined, shown as a single total
+# in marketing copy but gated per jurisdiction. The monthly and annual
+# founding prices share the SAME 200-per-jurisdiction pool (one founding
+# member counts toward the cap regardless of which cycle they joined on) —
+# count_founding_members_by_currency (utils/founding.py) counts the
+# founding_member flag alone, with no cycle dimension.
 FOUNDING_MEMBER_LIMIT_PER_JURISDICTION = 200
 FOUNDING_MEMBER_LIMIT = FOUNDING_MEMBER_LIMIT_PER_JURISDICTION * 2  # 400 — combined total, for display only
-FOUNDING_PRICING = {"zar": 1499.0, "usd": 149.0}
+# Monthly: ~25% off the $19.99/R299 standard rate ($14.99; R224 is the
+# closest whole-Rand approximation to a matching 25% off R299).
+# Annual figures unchanged from the original annual-only founding promo.
+FOUNDING_PRICING = {
+    BillingCycle.MONTHLY: {"zar": 224.0, "usd": 14.99},
+    BillingCycle.ANNUAL: {"zar": 1499.0, "usd": 149.0},
+}
 
 # Advisory Pro Founders Network: the first COMMUNITY_MEMBER_LIMIT paying
 # Premium subscribers (any billing cycle, any price) get a permanent,

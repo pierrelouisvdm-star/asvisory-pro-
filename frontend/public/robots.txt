@@ -3,9 +3,11 @@ Allow: /
 Allow: /tools
 Allow: /welcome
 Allow: /pricing
+Allow: /us
+Allow: /usa
 Allow: /us/
 Disallow: /auth
 Disallow: /analytics
 Disallow: /security
 
-Sitemap: https://fire-calc-preview.preview.emergentagent.com/sitemap.xml
+Sitemap: https://advisorypro.co.za/sitemap.xml

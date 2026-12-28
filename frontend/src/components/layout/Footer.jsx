@@ -70,9 +70,10 @@ export const Footer = () => {
           </p>
           <div className="flex items-center gap-4 text-sm text-slate-400">
             <Link to="/methodology" className="hover:text-emerald-400 transition-colors">Methodology</Link>
-            <span className="hover:text-emerald-400 cursor-pointer transition-colors">Privacy</span>
-            <span className="hover:text-emerald-400 cursor-pointer transition-colors">Terms</span>
-            <span className="hover:text-emerald-400 cursor-pointer transition-colors">Support</span>
+            <Link to="/privacy" className="hover:text-emerald-400 transition-colors">Privacy</Link>
+            <Link to="/terms" className="hover:text-emerald-400 transition-colors">Terms</Link>
+            <Link to="/refund-policy" className="hover:text-emerald-400 transition-colors">Refunds</Link>
+            <a href="mailto:support@advisorypro.co.za" className="hover:text-emerald-400 transition-colors">Support</a>
             <button
               onClick={requestInstallPrompt}
               className="flex items-center gap-1.5 hover:text-emerald-400 transition-colors sm:hidden"

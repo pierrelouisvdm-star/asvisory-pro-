@@ -14,10 +14,13 @@ import os
 import httpx
 import resend
 
+import stripe as stripe_sdk
+
 from models.subscription import SubscriptionTier, BillingCycle, PRICING, FOUNDING_PRICING, FOUNDING_MEMBER_LIMIT_PER_JURISDICTION
 from utils.auth import get_current_user
 from utils.founding import count_founding_members_by_currency, compute_community_grant
 from utils.refunds import get_refund_eligibility
+from routes.paddle import PADDLE_API_KEY, PADDLE_BASE_URL
 from server import db
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
@@ -54,15 +57,17 @@ async def initialize_paystack_payment(
     currency = "usd" if payload.jurisdiction == "US" else "zar"
 
     amount = PRICING[SubscriptionTier.PREMIUM][payload.billing_cycle][currency]
-    if payload.billing_cycle == BillingCycle.ANNUAL:
+    founding_prices_for_cycle = FOUNDING_PRICING.get(payload.billing_cycle, {})
+    if currency in founding_prices_for_cycle:
         existing_sub = await db.subscriptions.find_one({"user_id": current_user["id"]})
         if existing_sub and existing_sub.get("founding_member") and existing_sub.get("founding_currency") == currency:
-            # Founding members keep their locked-in annual price on every renewal
+            # Founding members keep their locked-in price (whichever cycle
+            # they originally joined on) on every renewal
             amount = existing_sub["founding_price"]
         else:
             currency_founding_count = await count_founding_members_by_currency(db, currency)
             if currency_founding_count < FOUNDING_MEMBER_LIMIT_PER_JURISDICTION:
-                amount = FOUNDING_PRICING[currency]
+                amount = founding_prices_for_cycle[currency]
     amount_subunits = int(round(amount * 100))
 
     origin = payload.origin_url.rstrip("/")
@@ -231,11 +236,12 @@ async def activate_premium_subscription(user_id: str, email: str, reference: str
         update_fields["first_annual_payment_at"] = now
         update_fields["first_annual_payment_id"] = reference
 
-    is_founding_payment = billing_cycle == "annual" and amount == FOUNDING_PRICING.get(currency)
+    founding_prices_for_cycle = FOUNDING_PRICING.get(billing_cycle, {})
+    is_founding_payment = amount == founding_prices_for_cycle.get(currency)
     if is_founding_payment:
         update_fields.update({
             "founding_member": True,
-            "founding_price": FOUNDING_PRICING[currency],
+            "founding_price": founding_prices_for_cycle[currency],
             "founding_currency": currency,
             "priority_support": True,
         })
@@ -374,24 +380,11 @@ class RefundResponse(BaseModel):
     message: str
 
 
-@router.post("/paystack/refund", response_model=RefundResponse)
-async def request_refund(current_user: dict = Depends(get_current_user)):
-    """
-    Self-service 7-day money-back guarantee, available once per account on a
-    user's first-ever annual Premium charge only (never a renewal).
-    """
-    user_id = current_user["id"]
-    subscription = await db.subscriptions.find_one({"user_id": user_id})
-
-    eligible, _ = get_refund_eligibility(subscription)
-    if not eligible:
-        raise HTTPException(status_code=400, detail="This subscription isn't eligible for a refund")
-
+async def _refund_via_paystack(subscription: dict) -> str:
     if not PAYSTACK_SECRET_KEY:
         raise HTTPException(status_code=500, detail="Payment system not configured")
 
     reference = subscription["first_annual_payment_id"]
-
     try:
         async with httpx.AsyncClient() as client:
             resp = await client.post(
@@ -413,6 +406,118 @@ async def request_refund(current_user: dict = Depends(get_current_user)):
     if not data.get("status"):
         logger.error(f"Paystack refund failed for {reference}: {data}")
         raise HTTPException(status_code=502, detail=data.get("message", "Refund could not be processed"))
+    return reference
+
+
+async def _refund_via_stripe(subscription: dict) -> str:
+    """
+    Refunds the FIRST invoice on the subscription (the original charge the
+    7-day window applies to), never a renewal — resolved live against
+    Stripe's own API via stripe_subscription_id rather than trusting a
+    pre-stored charge/payment_intent id, since Checkout Sessions don't
+    expose one directly. Unverified against a real Stripe account (no
+    test-mode credential available in this environment) — built strictly
+    against Stripe's documented Invoice/Refund API shapes.
+    """
+    api_key = os.environ.get("STRIPE_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="Payment system not configured")
+    stripe_sdk.api_key = api_key
+
+    stripe_subscription_id = subscription.get("stripe_subscription_id")
+    if not stripe_subscription_id:
+        raise HTTPException(status_code=500, detail="No Stripe subscription found on this account")
+
+    try:
+        invoices = stripe_sdk.Invoice.list(subscription=stripe_subscription_id, limit=100)
+    except Exception as e:
+        logger.error(f"Stripe invoice lookup failed for {stripe_subscription_id}: {e}")
+        raise HTTPException(status_code=502, detail="Payment provider is unreachable")
+
+    if not invoices.data:
+        raise HTTPException(status_code=502, detail="Could not find the original charge to refund")
+
+    first_invoice = min(invoices.data, key=lambda inv: inv["created"] if isinstance(inv, dict) else inv.created)
+    payment_intent_id = first_invoice.get("payment_intent") if isinstance(first_invoice, dict) else getattr(first_invoice, "payment_intent", None)
+    charge_id = first_invoice.get("charge") if isinstance(first_invoice, dict) else getattr(first_invoice, "charge", None)
+    if not payment_intent_id and not charge_id:
+        raise HTTPException(status_code=502, detail="Could not find the original charge to refund")
+
+    try:
+        if payment_intent_id:
+            stripe_sdk.Refund.create(payment_intent=payment_intent_id if isinstance(payment_intent_id, str) else payment_intent_id["id"])
+        else:
+            stripe_sdk.Refund.create(charge=charge_id if isinstance(charge_id, str) else charge_id["id"])
+    except Exception as e:
+        logger.error(f"Stripe refund failed for subscription {stripe_subscription_id}: {e}")
+        raise HTTPException(status_code=502, detail="Refund could not be processed")
+    return subscription.get("first_annual_payment_id") or stripe_subscription_id
+
+
+async def _refund_via_paddle(subscription: dict) -> str:
+    """
+    Full refund via Paddle's Adjustments API. Unverified against a real
+    Paddle account (no sandbox credential available in this environment) —
+    built strictly against Paddle's documented create-adjustment shape
+    (action: "refund", type: "full", no items[] needed for a full refund).
+    """
+    if not PADDLE_API_KEY:
+        raise HTTPException(status_code=500, detail="Payment system not configured")
+
+    transaction_id = subscription.get("first_annual_payment_id")
+    if not transaction_id:
+        raise HTTPException(status_code=500, detail="No Paddle transaction found on this account")
+
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(
+                f"{PADDLE_BASE_URL}/adjustments",
+                headers={"Authorization": f"Bearer {PADDLE_API_KEY}"},
+                json={
+                    "action": "refund",
+                    "transaction_id": transaction_id,
+                    "type": "full",
+                    "reason": "7-day money-back guarantee",
+                },
+                timeout=30.0,
+            )
+    except httpx.HTTPError as e:
+        logger.error(f"Paddle refund request failed for {transaction_id}: {e}")
+        raise HTTPException(status_code=502, detail="Payment provider is unreachable")
+
+    if resp.status_code not in (200, 201):
+        logger.error(f"Paddle refund failed for {transaction_id} (status {resp.status_code}): {resp.text[:500]}")
+        raise HTTPException(status_code=502, detail="Refund could not be processed")
+    return transaction_id
+
+
+REFUND_HANDLERS = {
+    "paystack": _refund_via_paystack,
+    "stripe": _refund_via_stripe,
+    "paddle": _refund_via_paddle,
+}
+
+
+@router.post("/refund", response_model=RefundResponse)
+async def request_refund(current_user: dict = Depends(get_current_user)):
+    """
+    Self-service 7-day money-back guarantee, available once per account on a
+    user's first-ever annual Premium charge only (never a renewal) —
+    regardless of which of the three payment processors (Paystack, Stripe,
+    Paddle) the charge went through.
+    """
+    user_id = current_user["id"]
+    subscription = await db.subscriptions.find_one({"user_id": user_id})
+
+    eligible, _ = get_refund_eligibility(subscription)
+    if not eligible:
+        raise HTTPException(status_code=400, detail="This subscription isn't eligible for a refund")
+
+    handler = REFUND_HANDLERS.get(subscription.get("payment_method"))
+    if not handler:
+        raise HTTPException(status_code=400, detail="This subscription's payment method doesn't support a self-service refund — email support@advisorypro.co.za instead.")
+
+    reference = await handler(subscription)
 
     now = datetime.now(timezone.utc)
     was_founding = subscription.get("founding_member", False)

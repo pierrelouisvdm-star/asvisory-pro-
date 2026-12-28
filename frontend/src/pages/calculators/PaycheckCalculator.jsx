@@ -7,23 +7,39 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
 import { Briefcase, DollarSign, TrendingUp, CheckCircle2, Info } from 'lucide-react';
 import { Disclaimer } from '@/components/calculators/Disclaimer';
-import { US_STATE_TAX_DATA, getStateList } from '@/data/usTaxData';
+import { US_STATE_TAX_DATA, getStateList, getUSTaxYearConfig } from '@/data/usTaxData';
 import SEOHead from '@/components/SEOHead';
 
 const fmt = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n || 0);
 const fmtPct = (r) => `${(r * 100).toFixed(1)}%`;
 
-const FEDERAL_BRACKETS_SINGLE = [
-  { max: 11925, rate: 0.10 }, { max: 48475, rate: 0.12 }, { max: 103350, rate: 0.22 },
-  { max: 197300, rate: 0.24 }, { max: 250525, rate: 0.32 }, { max: 626350, rate: 0.35 }, { max: Infinity, rate: 0.37 },
-];
-const FEDERAL_BRACKETS_MFJ = [
-  { max: 23850, rate: 0.10 }, { max: 96950, rate: 0.12 }, { max: 206700, rate: 0.22 },
-  { max: 394600, rate: 0.24 }, { max: 501050, rate: 0.32 }, { max: 751600, rate: 0.35 }, { max: Infinity, rate: 0.37 },
-];
+// Sourced from usTaxData.js's verified per-year config (defaults to
+// CURRENT_US_TAX_YEAR) instead of a separate hardcoded copy — this file
+// used to carry its own frozen snapshot of 2025 figures that never got
+// updated when the rest of the app moved to 2026/2027, including the
+// Social Security wage base ($176,100 → the real 2026 figure, $184,500).
+const TAX_CONFIG = getUSTaxYearConfig();
 
-const STANDARD_DEDUCTIONS = { single: 15750, mfj: 31500, hoh: 23625 };
-const SS_WAGE_BASE = 176100;
+const FEDERAL_BRACKETS = {
+  single: TAX_CONFIG.federalBrackets.single,
+  mfj: TAX_CONFIG.federalBrackets.marriedJoint,
+  hoh: TAX_CONFIG.federalBrackets.headOfHousehold,
+};
+const STANDARD_DEDUCTIONS = {
+  single: TAX_CONFIG.standardDeductions.single,
+  mfj: TAX_CONFIG.standardDeductions.marriedJoint,
+  hoh: TAX_CONFIG.standardDeductions.headOfHousehold,
+};
+// Additional Medicare Tax (0.9%) statutory thresholds — Single/HOH $200k,
+// MFJ $250k. Not inflation-indexed, but sourced from niitThresholds (which
+// happen to share the same statutory amounts) rather than re-duplicating
+// a third hardcoded copy of the same numbers.
+const ADDITIONAL_MEDICARE_THRESHOLD = {
+  single: TAX_CONFIG.niitThresholds.single,
+  mfj: TAX_CONFIG.niitThresholds.marriedJoint,
+  hoh: TAX_CONFIG.niitThresholds.headOfHousehold,
+};
+const SS_WAGE_BASE = TAX_CONFIG.socialSecurity.maxTaxableEarnings;
 const PAY_PERIODS = { weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12, annual: 1 };
 
 const calcFederalTax = (taxableIncome, brackets) => {
@@ -85,7 +101,7 @@ export default function PaycheckCalculator() {
     const annualAdjusted = Math.max(0, annualGross - annualPreTax);
     const taxableAnnual = Math.max(0, annualAdjusted - stdDed);
 
-    const brackets = filingStatus === 'mfj' ? FEDERAL_BRACKETS_MFJ : FEDERAL_BRACKETS_SINGLE;
+    const brackets = FEDERAL_BRACKETS[filingStatus] || FEDERAL_BRACKETS.single;
     const annualFedTax = calcFederalTax(taxableAnnual, brackets);
     const fedTaxPerPeriod = annualFedTax / periods;
     const marginalRate = getMarginalRate(taxableAnnual, brackets);
@@ -94,8 +110,9 @@ export default function PaycheckCalculator() {
     const annualGrossForFICA = annualGross - (preTax401k + preTaxHSA) * periods; // health ins not FICA exempt
     const ssTax = Math.min(annualGrossForFICA, SS_WAGE_BASE) * 0.062 / periods;
     const medicareTax = annualGrossForFICA * 0.0145 / periods;
-    const additionalMedicare = annualGrossForFICA > (filingStatus === 'mfj' ? 250000 : 200000)
-      ? (annualGrossForFICA - (filingStatus === 'mfj' ? 250000 : 200000)) * 0.009 / periods
+    const additionalMedicareThreshold = ADDITIONAL_MEDICARE_THRESHOLD[filingStatus] || ADDITIONAL_MEDICARE_THRESHOLD.single;
+    const additionalMedicare = annualGrossForFICA > additionalMedicareThreshold
+      ? (annualGrossForFICA - additionalMedicareThreshold) * 0.009 / periods
       : 0;
 
     // State tax
@@ -148,10 +165,10 @@ export default function PaycheckCalculator() {
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
       <SEOHead
-        title="2025 Paycheck Calculator, Exact Take-Home Pay After Taxes"
-        description="See your exact take-home pay after 2025 federal, state, FICA taxes and pre-tax deductions (401k, HSA). All 50 states, bi-weekly, monthly, and weekly pay periods."
+        title="2026 Paycheck Calculator, Exact Take-Home Pay After Taxes"
+        description="See your exact take-home pay after 2026 federal, state, FICA taxes and pre-tax deductions (401k, HSA). All 50 states, bi-weekly, monthly, and weekly pay periods."
         path="/us/paycheck"
-        keywords="paycheck calculator 2025, take home pay calculator, salary after tax calculator, FICA tax calculator, net pay calculator 2025"
+        keywords="paycheck calculator 2026, take home pay calculator, salary after tax calculator, FICA tax calculator, net pay calculator 2026"
       />
       <div className="flex items-center gap-3 mb-2">
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-500/10">

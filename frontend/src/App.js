@@ -73,6 +73,9 @@ import TaxSavingsFinder from "@/pages/calculators/TaxSavingsFinder";
 import TaxComparison2025 from "@/pages/calculators/TaxComparison2025";
 import PublicToolsPage from "@/pages/PublicToolsPage";
 import MethodologyPage from "@/pages/MethodologyPage";
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
+import TermsOfService from "@/pages/TermsOfService";
+import RefundPolicy from "@/pages/RefundPolicy";
 import { RequestPasswordResetPage } from "@/pages/RequestPasswordResetPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { Toaster } from "@/components/ui/sonner";
@@ -112,12 +115,17 @@ const AuthenticatedRoute = ({ children }) => {
   return children;
 };
 
-// Direct link that opens the US version of the landing page automatically —
-// forces the jurisdiction toggle to US on arrival (and persists it, same as
+// Forces the jurisdiction toggle to US on arrival (and persists it, same as
 // the manual toggle does) rather than showing whatever jurisdiction a
-// previous visit left in localStorage, then renders the same LandingPage,
-// which already branches its whole copy/pricing/screenshots on isUS.
-const USLandingPage = () => {
+// previous visit left in localStorage — used both by the dedicated /us,
+// /usa landing links and by the free, unauthenticated calculators below.
+// Those calculators' own content is hardcoded for US tax law regardless of
+// jurisdiction state, but the shared Header/nav around them reads isUS to
+// decide what to show (SA-only nav items, currency, etc.) — without this,
+// a visitor landing cold via a Google search (no stored preference, so the
+// default is 'ZA') would see South-Africa-flavored chrome around a US-only
+// calculator.
+const ForceUSJurisdiction = ({ children }) => {
   const { jurisdiction, switchJurisdiction, jurisdictionChosen, markJurisdictionChosen } = useJurisdiction();
 
   useEffect(() => {
@@ -125,15 +133,25 @@ const USLandingPage = () => {
       switchJurisdiction('US');
     }
     // Also mark the jurisdiction gate as already-answered — a visitor who
-    // arrived via this specific US link shouldn't still get asked "Where
-    // are you based?" on top of the page we just forced to US for them.
+    // arrived via one of these direct links shouldn't still get asked
+    // "Where are you based?" on top of the page we just forced to US for
+    // them.
     if (!jurisdictionChosen) {
       markJurisdictionChosen();
     }
   }, [jurisdiction, switchJurisdiction, jurisdictionChosen, markJurisdictionChosen]);
 
-  return <LandingPage />;
+  return children;
 };
+
+// Direct link that opens the US version of the landing page automatically,
+// then renders the same LandingPage, which already branches its whole
+// copy/pricing/screenshots on isUS.
+const USLandingPage = () => (
+  <ForceUSJurisdiction>
+    <LandingPage />
+  </ForceUSJurisdiction>
+);
 
 // Layout wrapper to conditionally show header/footer
 const AppLayout = ({ children }) => {
@@ -146,10 +164,14 @@ const AppLayout = ({ children }) => {
   // would just duplicate that chrome on top of it.
   const isDedicatedLandingPage = location.pathname === '/us' || location.pathname === '/usa';
   const hideLayout = location.pathname === '/auth' || isPasswordResetPage || isDedicatedLandingPage || (location.pathname === '/' && !isAuthenticated);
-  
+  // Legal/policy pages apply the same regardless of jurisdiction — don't
+  // force a "Where are you based?" choice before someone (e.g. a payment
+  // processor reviewer) can read them.
+  const isLegalPage = ['/privacy', '/terms', '/refund-policy'].includes(location.pathname);
+
   return (
     <>
-      <JurisdictionGate />
+      {!isLegalPage && <JurisdictionGate />}
       {!hideLayout && <Header />}
       <main className="flex-1">
         {children}
@@ -239,14 +261,22 @@ function App() {
                   <Route path="/us/social-security" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/social-security"><SocialSecurityCalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
                   <Route path="/us/hsa" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/hsa"><HSACalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
                   <Route path="/us/529" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/529"><Calculator529 /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
-                  <Route path="/us/fire-calculator" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/fire-calculator"><FIRECalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
+                  {/* Deliberately public, no login required — fire-calculator and
+                      paycheck (below) are the two calculators already configured as
+                      free-tier in FREE_CALCULATORS (SubscriptionContext.jsx); they were
+                      previously unreachable by anyone not already logged in, including
+                      Googlebot, defeating the point of having them as a marketing/SEO
+                      funnel. ForceUSJurisdiction replaces the old JurisdictionRoute
+                      guard (redundant once jurisdiction is always forced to US) and
+                      also fixes the shared Header's chrome for a cold arrival. */}
+                  <Route path="/us/fire-calculator" element={<ForceUSJurisdiction><GatedCalculator path="/us/fire-calculator"><FIRECalculator /></GatedCalculator></ForceUSJurisdiction>} />
                   <Route path="/us/student-loan" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/student-loan"><StudentLoanCalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
                   <Route path="/us/self-employed" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/self-employed"><SelfEmployedTaxCalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
                   {/* US Calculators, Batch 2 */}
                   <Route path="/us/capital-gains" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/capital-gains"><CapitalGainsTaxCalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
                   <Route path="/us/rmd" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/rmd"><RMDCalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
                   <Route path="/us/roth-conversion" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/roth-conversion"><RothConversionCalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
-                  <Route path="/us/paycheck" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/paycheck"><PaycheckCalculator /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
+                  <Route path="/us/paycheck" element={<ForceUSJurisdiction><GatedCalculator path="/us/paycheck"><PaycheckCalculator /></GatedCalculator></ForceUSJurisdiction>} />
                   {/* US Calculators, Tier 1 */}
                   <Route path="/us/irmaa" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/irmaa"><MedicareIRMAA /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
                   <Route path="/us/w4-optimizer" element={<ProtectedRoute><JurisdictionRoute require="US"><GatedCalculator path="/us/w4-optimizer"><W4Optimizer /></GatedCalculator></JurisdictionRoute></ProtectedRoute>} />
@@ -270,6 +300,9 @@ function App() {
                   <Route path="/tools" element={<JurisdictionRoute require="US"><PublicToolsPage /></JurisdictionRoute>} />
                   {/* Public, no login required, no jurisdiction gate — works for both SA and US visitors */}
                   <Route path="/methodology" element={<MethodologyPage />} />
+                  <Route path="/privacy" element={<PrivacyPolicy />} />
+                  <Route path="/terms" element={<TermsOfService />} />
+                  <Route path="/refund-policy" element={<RefundPolicy />} />
                 </Routes>
               </AppLayout>
               <Toaster position="top-right" />

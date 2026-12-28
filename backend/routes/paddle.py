@@ -89,14 +89,15 @@ async def create_paddle_checkout(
     billing_cycle = checkout_data.billing_cycle
 
     amount = PRICING[SubscriptionTier.PREMIUM][billing_cycle]["usd"]
-    if billing_cycle == BillingCycle.ANNUAL:
+    founding_price_for_cycle = FOUNDING_PRICING.get(billing_cycle, {}).get("usd")
+    if founding_price_for_cycle is not None:
         existing_sub = await db.subscriptions.find_one({"user_id": user_id})
         if existing_sub and existing_sub.get("founding_member") and existing_sub.get("founding_currency") == "usd":
             amount = existing_sub["founding_price"]
         else:
             founding_count = await count_founding_members_by_currency(db, "usd")
             if founding_count < FOUNDING_MEMBER_LIMIT_PER_JURISDICTION:
-                amount = FOUNDING_PRICING["usd"]
+                amount = founding_price_for_cycle
 
     interval = "month" if billing_cycle == BillingCycle.MONTHLY else "year"
     amount_minor_units = str(int(round(amount * 100)))
@@ -213,16 +214,30 @@ async def _activate_or_renew_from_transaction(transaction: dict) -> None:
             "current_period_end": period["end"],
             "paddle_subscription_id": subscription_id,
             "paddle_customer_id": transaction.get("customer_id"),
+            "last_payment_id": transaction.get("id"),
+            "last_payment_amount": round(
+                int(transaction.get("items", [{}])[0].get("price", {}).get("unit_price", {}).get("amount", 0)) / 100,
+                2,
+            ),
+            "last_payment_date": now,
             "updated_at": now,
         }
+        # Tracks the user's first-ever annual charge, for the 7-day refund
+        # window — mirrors the same convention routes/payments.py
+        # (Paystack) and routes/subscriptions.py (Stripe) use, so
+        # get_refund_eligibility() works the same for any processor.
+        if billing_cycle == "annual" and not (existing or {}).get("first_annual_payment_at"):
+            update_fields["first_annual_payment_at"] = now
+            update_fields["first_annual_payment_id"] = transaction.get("id")
+        founding_price_for_cycle = FOUNDING_PRICING.get(billing_cycle, {}).get("usd")
         is_founding_payment = (
-            billing_cycle == "annual"
-            and transaction.get("items", [{}])[0].get("price", {}).get("unit_price", {}).get("amount") == str(int(round(FOUNDING_PRICING["usd"] * 100)))
+            founding_price_for_cycle is not None
+            and transaction.get("items", [{}])[0].get("price", {}).get("unit_price", {}).get("amount") == str(int(round(founding_price_for_cycle * 100)))
         )
         if is_founding_payment:
             update_fields.update({
                 "founding_member": True,
-                "founding_price": FOUNDING_PRICING["usd"],
+                "founding_price": founding_price_for_cycle,
                 "founding_currency": "usd",
                 "priority_support": True,
             })
