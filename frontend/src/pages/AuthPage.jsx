@@ -496,7 +496,7 @@ export const AuthPage = () => {
                   </div>
                   <p className="text-xs text-amber-500/80 mb-2 flex items-center gap-1.5">
                     <Globe className="h-3 w-3" />
-                    Plus a seat in the private Founding Advisor Network — top advisors from the US &amp; SA
+                    Plus a seat in the private Founders Network
                   </p>
                 </>
               )}

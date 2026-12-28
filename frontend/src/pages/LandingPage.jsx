@@ -733,7 +733,7 @@ export const LandingPage = () => {
                     {[
                       'Price locked in forever, every renewal',
                       'Priority support from the founder & team',
-                      'Private seat in the Founding Advisor Network',
+                      'Private seat in the Founders Network',
                       `First 200 members only, then ${isUS ? '$199.99' : 'R2,499'}/year`,
                     ].map((item) => (
                       <li key={item} className="flex items-center gap-3 text-slate-200">
@@ -1084,10 +1084,9 @@ export const LandingPage = () => {
                   'AI Assistant',
                   'No feature restrictions',
                 ]).concat(['Founders Network + your permanent member number'])
-                  .concat(isFoundingActive ? ['Founding Advisor Network access'] : [])
                   .map((feature, idx) => (
                   <li key={idx} className="flex items-center gap-3 text-foreground">
-                    <CheckCircle2 className={`h-5 w-5 flex-shrink-0 ${feature === 'Founding Advisor Network access' ? 'text-amber-500' : 'text-emerald-600'}`} />
+                    <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-emerald-600" />
                     {feature}
                   </li>
                 ))}

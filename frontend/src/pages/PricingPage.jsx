@@ -399,7 +399,7 @@ export const PricingPage = () => {
                 )}
                 {isFoundingActive && (
                   <p className="text-xs text-amber-400/90 mt-2">
-                    Locked in forever, every renewal, every future release • Priority support direct from the founder &amp; team • A seat in the private Founding Advisor Network
+                    Locked in forever, every renewal, every future release • Priority support direct from the founder &amp; team • A seat in the private Founders Network
                   </p>
                 )}
               </div>
@@ -410,7 +410,6 @@ export const PricingPage = () => {
               <div className="space-y-3 mb-8">
                 {(isUS ? US_PREMIUM_FEATURES : PREMIUM_FEATURES)
                   .concat([{ icon: Globe, label: 'Founders Network + your permanent member number' }])
-                  .concat(isFoundingActive ? [{ icon: Globe, label: 'Founding Advisor Network access', founding: true }] : [])
                   .map(({ icon: Icon, label, founding }) => (
                   <div key={label} className="flex items-center gap-3 p-2">
                     <div className={`flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${founding ? 'bg-amber-500/20' : 'bg-emerald-500/20'}`}>
