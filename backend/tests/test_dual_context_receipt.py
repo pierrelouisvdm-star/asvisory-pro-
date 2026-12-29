@@ -7,9 +7,22 @@ import requests
 import os
 import io
 import struct
+import time
 import zlib
 
 BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', '').rstrip('/')
+
+
+def _auth_headers():
+    """Register a throwaway user and return a Bearer header — these routes
+    require auth (fixed alongside adding rate limiting; previously they were
+    callable with no token at all, a real cost/abuse gap)."""
+    email = f"dualctx_test_{int(time.time() * 1000)}@example.com"
+    res = requests.post(f"{BASE_URL}/api/auth/register", json={
+        "email": email, "password": "TestPass123!", "full_name": "Dual Context Test", "company": "Test",
+    })
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 def create_receipt_png():
@@ -98,7 +111,7 @@ class TestReceiptWithVoiceRouteAvailability:
 
     def test_post_no_image_returns_422(self):
         """POST with no image field returns 422 validation error"""
-        res = requests.post(f"{BASE_URL}/api/voice/analyze-receipt-with-voice")
+        res = requests.post(f"{BASE_URL}/api/voice/analyze-receipt-with-voice", headers=_auth_headers())
         print(f"POST with no image → {res.status_code}: {res.text[:200]}")
         assert res.status_code == 422, f"Expected 422 for missing image, got {res.status_code}"
         data = res.json()
@@ -120,7 +133,7 @@ class TestReceiptImageOnly:
 
         res = requests.post(
             f"{BASE_URL}/api/voice/analyze-receipt-with-voice",
-            files=files, data=data,
+            files=files, data=data, headers=_auth_headers(),
             timeout=60
         )
         print(f"Image-only response: {res.status_code} - {res.text[:400]}")
@@ -153,7 +166,7 @@ class TestReceiptImageOnly:
 
         res = requests.post(
             f"{BASE_URL}/api/voice/analyze-receipt-with-voice",
-            files=files, data=data
+            files=files, data=data, headers=_auth_headers(),
         )
         print(f"Tiny image → {res.status_code}: {res.text[:200]}")
         assert res.status_code == 400, f"Expected 400 for tiny image, got {res.status_code}"
@@ -177,7 +190,7 @@ class TestReceiptWithVoiceText:
 
         res = requests.post(
             f"{BASE_URL}/api/voice/analyze-receipt-with-voice",
-            files=files, data=data,
+            files=files, data=data, headers=_auth_headers(),
             timeout=60
         )
         print(f"Image+voice_text response: {res.status_code} - {res.text[:500]}")
@@ -216,7 +229,7 @@ class TestReceiptWithVoiceText:
 
         res = requests.post(
             f"{BASE_URL}/api/voice/analyze-receipt-with-voice",
-            files=files, data=data,
+            files=files, data=data, headers=_auth_headers(),
             timeout=60
         )
         assert res.status_code == 200
@@ -250,7 +263,7 @@ class TestReceiptWithVoiceText:
 
         res = requests.post(
             f"{BASE_URL}/api/voice/analyze-receipt-with-voice",
-            files=files, data=data,
+            files=files, data=data, headers=_auth_headers(),
             timeout=60
         )
         print(f"Empty voice_text response: {res.status_code}")
@@ -274,7 +287,7 @@ class TestReceiptWithVoiceText:
 
         res = requests.post(
             f"{BASE_URL}/api/voice/analyze-receipt-with-voice",
-            files=files, data=data,
+            files=files, data=data, headers=_auth_headers(),
             timeout=60
         )
         print(f"SA jurisdiction response: {res.status_code}")
@@ -300,7 +313,7 @@ class TestExistingVoiceEndpointStillWorks:
 
     def test_parse_transaction_missing_audio_returns_422(self):
         """POST /api/voice/parse-transaction without audio returns 422"""
-        res = requests.post(f"{BASE_URL}/api/voice/parse-transaction")
+        res = requests.post(f"{BASE_URL}/api/voice/parse-transaction", headers=_auth_headers())
         assert res.status_code == 422
         print("PASS: parse-transaction still requires audio field")
 

@@ -7,9 +7,22 @@ import requests
 import os
 import io
 import struct
+import time
 import wave
 
 BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', '').rstrip('/')
+
+
+def _auth_headers():
+    """Register a throwaway user and return a Bearer header — these routes
+    require auth (fixed alongside adding rate limiting; previously they were
+    callable with no token at all, a real cost/abuse gap)."""
+    email = f"voice_test_{int(time.time() * 1000)}@example.com"
+    res = requests.post(f"{BASE_URL}/api/auth/register", json={
+        "email": email, "password": "TestPass123!", "full_name": "Voice Test", "company": "Test",
+    })
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 def create_minimal_wav(duration_ms=10, sample_rate=16000):
@@ -44,7 +57,7 @@ class TestVoiceEndpointAvailability:
 
     def test_post_no_audio_returns_422(self):
         """POST with no audio field returns 422 (FastAPI validation error)"""
-        res = requests.post(f"{BASE_URL}/api/voice/parse-transaction")
+        res = requests.post(f"{BASE_URL}/api/voice/parse-transaction", headers=_auth_headers())
         print(f"POST /api/voice/parse-transaction (no body) → {res.status_code}")
         assert res.status_code == 422, f"Expected 422 for missing audio, got {res.status_code}"
         data = res.json()
@@ -57,7 +70,7 @@ class TestVoiceEndpointAvailability:
         """POST with empty form (no audio, no jurisdiction) returns 422"""
         res = requests.post(
             f"{BASE_URL}/api/voice/parse-transaction",
-            data={}
+            data={}, headers=_auth_headers(),
         )
         print(f"POST with empty form → {res.status_code}")
         assert res.status_code == 422
@@ -72,7 +85,7 @@ class TestVoiceEndpointValidation:
         tiny_audio = create_tiny_bytes(50)  # 50 bytes < 100 threshold
         files = {'audio': ('recording.wav', io.BytesIO(tiny_audio), 'audio/wav')}
         data = {'jurisdiction': 'us'}
-        res = requests.post(f"{BASE_URL}/api/voice/parse-transaction", files=files, data=data)
+        res = requests.post(f"{BASE_URL}/api/voice/parse-transaction", files=files, data=data, headers=_auth_headers())
         print(f"POST with 50-byte audio → {res.status_code}: {res.text[:200]}")
         assert res.status_code == 400, f"Expected 400 for tiny audio, got {res.status_code}"
         response_data = res.json()
@@ -85,7 +98,7 @@ class TestVoiceEndpointValidation:
         tiny_audio = create_tiny_bytes(50)
         files = {'audio': ('recording.webm', io.BytesIO(tiny_audio), 'audio/webm')}
         data = {'jurisdiction': 'sa'}
-        res = requests.post(f"{BASE_URL}/api/voice/parse-transaction", files=files, data=data)
+        res = requests.post(f"{BASE_URL}/api/voice/parse-transaction", files=files, data=data, headers=_auth_headers())
         print(f"POST SA with 50-byte audio → {res.status_code}: {res.text[:200]}")
         assert res.status_code == 400, f"Expected 400 for SA tiny audio, got {res.status_code}"
         print("PASS: SA tiny audio also returns 400")
@@ -101,7 +114,7 @@ class TestVoiceEndpointValidation:
         data = {'jurisdiction': 'us'}
         res = requests.post(
             f"{BASE_URL}/api/voice/parse-transaction",
-            files=files, data=data,
+            files=files, data=data, headers=_auth_headers(),
             timeout=30  # Allow time for Whisper/GPT processing
         )
         print(f"POST with valid WAV → {res.status_code}")

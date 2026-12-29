@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional, List
@@ -12,6 +12,7 @@ load_dotenv()
 
 from utils.emergent_compat import LlmChat, UserMessage
 from utils.auth import get_current_user
+from utils.rate_limit import limiter
 from server import db
 
 router = APIRouter(prefix="/ai-advisor", tags=["AI Advisor"])
@@ -127,30 +128,32 @@ def build_context_prompt(client_context: Optional[dict]) -> str:
 
 
 @router.post("/chat", response_model=ChatResponse)
+@limiter.limit("30/hour")
 async def chat_with_advisor(
-    request: ChatRequest,
+    request: Request,
+    chat_request: ChatRequest,
     current_user: dict = Depends(get_current_user)
 ):
     """Chat with the AI Financial Advisor (Premium feature)"""
     user_id = current_user["id"]
-    
+
     # Check subscription (in production, verify premium status)
     # For now, we'll allow access but log it
-    
+
     api_key = os.environ.get("OPENAI_API_KEY")
     if not api_key:
         raise HTTPException(status_code=500, detail="AI service not configured")
-    
+
     # Generate or use provided session ID
-    session_id = request.session_id or f"chat_{user_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-    
+    session_id = chat_request.session_id or f"chat_{user_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+
     # Get chat history for context
     history = await get_chat_history(session_id, limit=10)
-    
+
     # Build system message with context
     system_message = FINANCIAL_ADVISOR_SYSTEM_PROMPT
-    if request.client_context:
-        system_message += build_context_prompt(request.client_context)
+    if chat_request.client_context:
+        system_message += build_context_prompt(chat_request.client_context)
     
     # Initialize LLM chat
     chat = LlmChat(
@@ -169,18 +172,18 @@ async def chat_with_advisor(
             conversation_context += f"{role}: {msg['content'][:200]}...\n" if len(msg['content']) > 200 else f"{role}: {msg['content']}\n"
     
     # Create user message with context
-    full_message = request.message
+    full_message = chat_request.message
     if conversation_context:
-        full_message = f"{conversation_context}\n\n**New question:** {request.message}"
-    
+        full_message = f"{conversation_context}\n\n**New question:** {chat_request.message}"
+
     user_message = UserMessage(text=full_message)
-    
+
     try:
         # Get response from AI
         response = await chat.send_message(user_message)
-        
+
         # Save messages to database
-        await save_message(session_id, user_id, "user", request.message)
+        await save_message(session_id, user_id, "user", chat_request.message)
         await save_message(session_id, user_id, "assistant", response)
         
         return ChatResponse(

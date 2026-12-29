@@ -76,6 +76,7 @@ import MethodologyPage from "@/pages/MethodologyPage";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsOfService from "@/pages/TermsOfService";
 import RefundPolicy from "@/pages/RefundPolicy";
+import NotFoundPage from "@/pages/NotFoundPage";
 import { RequestPasswordResetPage } from "@/pages/RequestPasswordResetPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { Toaster } from "@/components/ui/sonner";
@@ -303,6 +304,8 @@ function App() {
                   <Route path="/privacy" element={<PrivacyPolicy />} />
                   <Route path="/terms" element={<TermsOfService />} />
                   <Route path="/refund-policy" element={<RefundPolicy />} />
+                  {/* Catch-all: must stay last so it never shadows a real route above it */}
+                  <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </AppLayout>
               <Toaster position="top-right" />

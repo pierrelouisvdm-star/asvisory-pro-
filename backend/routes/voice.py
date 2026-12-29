@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends, Request
 from typing import Optional
 from datetime import datetime, timezone
 import tempfile
@@ -10,6 +10,8 @@ import logging
 
 from utils.emergent_compat import OpenAISpeechToText
 from utils.emergent_compat import LlmChat, UserMessage, ImageContent
+from utils.auth import get_current_user
+from utils.rate_limit import limiter
 
 router = APIRouter(prefix="/voice", tags=["voice"])
 logger = logging.getLogger(__name__)
@@ -57,9 +59,12 @@ CATEGORY_HINTS = {
 
 
 @router.post("/parse-transaction")
+@limiter.limit("20/hour")
 async def parse_voice_transaction(
+    request: Request,
     audio: UploadFile = File(...),
     jurisdiction: str = Form("us"),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Transcribe audio using Whisper, then parse with GPT-4o to extract transaction data.
@@ -190,11 +195,14 @@ Classification rules:
 
 
 @router.post("/analyze-receipt-with-voice")
+@limiter.limit("20/hour")
 async def analyze_receipt_with_voice(
+    request: Request,
     image: UploadFile = File(...),
     audio: Optional[UploadFile] = File(None),
     voice_text: Optional[str] = Form(None),
     jurisdiction: str = Form("us"),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Dual-context receipt analysis: image + optional voice description.

@@ -26,6 +26,17 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# Rate limiting for the OpenAI-backed endpoints (receipt OCR, voice, AI chat) —
+# see utils/rate_limit.py for why it's keyed by user id, not just IP.
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from utils.rate_limit import limiter
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
+
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 

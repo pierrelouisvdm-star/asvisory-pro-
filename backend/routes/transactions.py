@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, status, Depends, File, UploadFile, Query
+from fastapi import APIRouter, HTTPException, status, Depends, File, UploadFile, Query, Request
 from fastapi.responses import Response
 from motor.motor_asyncio import AsyncIOMotorClient
 from utils.auth import get_current_user
+from utils.rate_limit import limiter
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime, timezone
@@ -319,7 +320,9 @@ async def delete_transaction(
 
 
 @router.post("/{transaction_id}/receipt")
+@limiter.limit("20/hour")
 async def upload_receipt(
+    request: Request,
     transaction_id: str,
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user)
@@ -490,7 +493,9 @@ async def get_all_receipts(
 
 
 @router.post("/{transaction_id}/receipt/analyze")
+@limiter.limit("20/hour")
 async def analyze_receipt(
+    request: Request,
     transaction_id: str,
     current_user: dict = Depends(get_current_user)
 ):
